@@ -6,6 +6,9 @@ export const CreditFlowContext = createContext<{
   openCreditStore(): void;
   openCreditWallet(): void;
   purchaseRevision: number;
+  /** Último saldo conhecido; null enquanto carrega. */
+  balance: number | null;
+  refreshBalance(): void;
 } | null>(null);
 
 export function useCreditFlow() {

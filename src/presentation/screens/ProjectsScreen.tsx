@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { CreditBalanceCard } from '../components/CreditBalanceCard';
 import { FeedbackState } from '../components/FeedbackState';
 import { AppButton, AppField } from '../components/FormControls';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -87,6 +88,8 @@ export function ProjectsScreen({
             </View>
           </Pressable>
         ) : null}
+
+        <CreditBalanceCard />
 
         <View style={styles.section}>
           <View style={styles.heading}>
