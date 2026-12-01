@@ -55,11 +55,12 @@ public class PostgresCreditRepository implements CreditRepository {
     public List<Usage> usage(UUID user) {
         return jdbc.sql("""
                 SELECT id, 'GRANT' AS kind, credits, created_at, reason, granted_by,
-                       NULL AS model, NULL::int AS input_tokens, NULL::int AS output_tokens, NULL AS failure
+                       NULL AS model, NULL::int AS input_tokens, NULL::int AS output_tokens, NULL AS failure,
+                       NULL AS action
                 FROM lorebook.ai_credit_grants WHERE user_id = :user
                 UNION ALL
                 SELECT id, status AS kind, credits, created_at, NULL, NULL::uuid,
-                       model, input_tokens, output_tokens, failure
+                       model, input_tokens, output_tokens, failure, action
                 FROM lorebook.ai_chat_requests WHERE user_id = :user
                 ORDER BY created_at DESC, id DESC LIMIT 40
                 """).param("user", user).query((row, index) -> new Usage(
@@ -67,7 +68,7 @@ public class PostgresCreditRepository implements CreditRepository {
                 row.getObject("created_at", OffsetDateTime.class).toInstant(), row.getString("reason"),
                 row.getObject("granted_by", UUID.class), row.getString("model"),
                 row.getObject("input_tokens", Integer.class), row.getObject("output_tokens", Integer.class),
-                row.getString("failure"))).list();
+                row.getString("failure"), row.getString("action"))).list();
     }
 
     @Override
@@ -79,12 +80,12 @@ public class PostgresCreditRepository implements CreditRepository {
     }
 
     @Override
-    public boolean reserve(UUID id, UUID user, UUID project, String model, int credits) {
+    public boolean reserve(UUID id, UUID user, UUID project, String model, int credits, String action) {
         return jdbc.sql("""
-                INSERT INTO lorebook.ai_chat_requests (id, user_id, project_id, status, model, credits)
-                VALUES (:id, :user, :project, 'RESERVED', :model, :credits) ON CONFLICT (id) DO NOTHING
+                INSERT INTO lorebook.ai_chat_requests (id, user_id, project_id, status, model, credits, action)
+                VALUES (:id, :user, :project, 'RESERVED', :model, :credits, :action) ON CONFLICT (id) DO NOTHING
                 """).param("id", id).param("user", user).param("project", project)
-                .param("model", model).param("credits", credits).update() == 1;
+                .param("model", model).param("credits", credits).param("action", action, Types.VARCHAR).update() == 1;
     }
 
     @Override

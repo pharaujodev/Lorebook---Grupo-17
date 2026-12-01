@@ -16,7 +16,13 @@ public interface CreditRepository {
     List<Usage> usage(UUID user);
 
     Optional<Receipt> request(UUID id);
-    boolean reserve(UUID id, UUID user, UUID project, String model, int credits);
+    /** Reserva para uma mensagem do chat. */
+    default boolean reserve(UUID id, UUID user, UUID project, String model, int credits) {
+        return reserve(id, user, project, model, credits, null);
+    }
+
+    /** Reserva registrando a ação do editor ({@code null} para o chat). */
+    boolean reserve(UUID id, UUID user, UUID project, String model, int credits, String action);
     boolean charge(UUID id, Completion completion);
     void refund(UUID id, String reason);
     boolean hasPending(UUID user, UUID project);

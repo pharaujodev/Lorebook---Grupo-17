@@ -411,6 +411,7 @@ export function Workspace({ user, store, adminStore, sync, onSignOut, planningSt
                   outlineOpen={editorOutlineOpen}
                   onToggleOutline={() => setEditorOutlineOpen((open) => !open)}
                   onChat={chatApi ? () => openChat('editor') : undefined}
+                  ai={chatApi && chatProjectId ? { api: chatApi, projectId: chatProjectId } : undefined}
                   onOpenChapter={openChapter}
                   onCreateChapter={openNewChapter}
                   onBack={() => editorOutlineOpen && !wideEditor ? setEditorOutlineOpen(false) : navigate('chapters')}

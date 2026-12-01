@@ -1,4 +1,5 @@
 import type { PlanningEntry } from '../planning/planning';
+import type { EditorActionApi } from './editorActions';
 
 export const CHAT_PRICE = 1;
 export const MAX_CHAT_QUESTION = 1600;
@@ -19,6 +20,8 @@ export type CreditEntry = {
   inputTokens?: number | null;
   outputTokens?: number | null;
   failure?: string | null;
+  /** Ação do editor que gerou a cobrança; ausente para o chat. */
+  action?: string | null;
 };
 export type CreditWallet = { balance: number; entries: CreditEntry[] };
 export type AiModelOption = { id: string; label: string };
@@ -54,7 +57,7 @@ export interface AiAdminApi {
   discoverModels(endpoint: string, key?: string): Promise<string[]>;
 }
 
-export type AiApi = WorkChatApi & CreditWalletApi & AiAdminApi;
+export type AiApi = WorkChatApi & CreditWalletApi & AiAdminApi & EditorActionApi;
 
 export function planningContext(entry: PlanningEntry) {
   const fields = entry.kind === 'character'

@@ -1,3 +1,4 @@
+import type { EditorActionResult } from '../../domain/ai/editorActions';
 import type { AiApi, AiIntegration, ChatView, CreditWallet } from '../../domain/ai/workChat';
 import { OnlineRequestError, requestOnline, type OnlineApiConfig, type OnlineSession } from './onlineApi';
 import { requestWorkChatStream } from './workChatStream';
@@ -27,10 +28,12 @@ export function createWorkChatApi(config: OnlineApiConfig,
   }
 
   const chat = (projectId: string) => '/api/projects/' + encodeURIComponent(projectId) + '/ai/chat';
+  const actions = (projectId: string) => '/api/projects/' + encodeURIComponent(projectId) + '/ai/actions';
   const credits = (userId: string) => '/api/admin/users/' + encodeURIComponent(userId) + '/credits';
 
   function request<T>(path: string, method?: string, body?: object, signal?: AbortSignal): Promise<T> {
-    const timeout = method === 'POST' && path.endsWith('/ai/chat') ? 105000 : 50000;
+    const generating = path.endsWith('/ai/chat') || path.endsWith('/ai/actions');
+    const timeout = method === 'POST' && generating ? 105000 : 50000;
     return withSession((session, deadline) => requestOnline(config, session, path, method, body, deadline) as Promise<T>,
       timeout, signal);
   }
@@ -42,6 +45,7 @@ export function createWorkChatApi(config: OnlineApiConfig,
         input, deadline, onText), 105000)
       : request<ChatView>(chat(projectId), 'POST', input),
     clear: (projectId) => request<ChatView>(chat(projectId), 'DELETE'),
+    runEditorAction: (projectId, input) => request<EditorActionResult>(actions(projectId), 'POST', input),
     wallet: (signal) => request<CreditWallet>('/api/credits', 'GET', undefined, signal),
     userCredits: (userId, signal) => request<CreditWallet>(credits(userId), 'GET', undefined, signal),
     grant: (userId, grant) => request<CreditWallet>(credits(userId), 'POST', grant),

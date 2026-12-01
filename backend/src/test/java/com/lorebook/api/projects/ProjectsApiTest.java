@@ -572,6 +572,53 @@ class ProjectsApiTest {
         assertEquals(3, chatProvider.calls.size());
     }
 
+    @Test
+    void editorActionReturnsCleanSuggestionChargesAndRefundsWhenProviderFails() throws Exception {
+        UUID admin = UUID.randomUUID();
+        jdbc.sql("INSERT INTO lorebook.accounts (user_id, role) VALUES (:id, 'ADMIN')").param("id", admin).update();
+        UUID project = workOf(alice);
+        String actions = PATH + "/" + project + "/ai/actions";
+        mvc.perform(put("/api/admin/ai").header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/admin/users/" + alice + "/credits").header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                {"id":"%s","credits":2,"reason":"Teste do editor"}
+                """.formatted(UUID.randomUUID()))).andExpect(status().isOk());
+        chatProvider.responses.add(new Completion("Aqui está o trecho reescrito:\n\nO vento cortava como lâmina.", 40, 12));
+        chatProvider.responses.add(new WorkChatProvider.Failure(WorkChatProvider.FailureReason.TIMEOUT));
+
+        sendAction(actions, alice, "rewrite", "O vento frio cortava o rosto.").andExpect(status().isOk())
+                .andExpect(jsonPath("$.suggestion").value("O vento cortava como lâmina."))
+                .andExpect(jsonPath("$.price").value(1)).andExpect(jsonPath("$.balance").value(1));
+        var messages = chatProvider.calls.getLast();
+        assertTrue(messages.get(1).content().startsWith("FICHA DA OBRA"));
+        assertTrue(messages.getLast().content().contains("Trecho selecionado:\n---\nO vento frio cortava o rosto."));
+
+        sendAction(actions, alice, "rewrite", "Outro trecho.").andExpect(status().isServiceUnavailable());
+        mvc.perform(get("/api/credits").header(HttpHeaders.AUTHORIZATION, bearer(alice)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.balance").value(1))
+                .andExpect(jsonPath("$.entries[?(@.action == 'rewrite' && @.kind == 'CHARGED')].kind").value("CHARGED"))
+                .andExpect(jsonPath("$.entries[?(@.action == 'rewrite' && @.kind == 'REFUNDED')].kind").value("REFUNDED"));
+
+        sendAction(actions, alice, "continue", "").andExpect(status().isPaymentRequired())
+                .andExpect(jsonPath("$.code").value("BALANCE"));
+        sendAction(PATH + "/" + workOf(bruna) + "/ai/actions", alice, "rewrite", "Trecho alheio.")
+                .andExpect(status().isNotFound());
+        sendAction(actions, alice, "apagar-tudo", "Trecho.").andExpect(status().isBadRequest());
+        assertEquals(2, chatProvider.calls.size());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions sendAction(String path, UUID user, String action,
+                                                                           String selection) throws Exception {
+        String body = """
+                {"requestId":"%s","action":"%s","chapterTitle":"Cinzas","before":"Kael parou diante do portão.",
+                 "selection":"%s","after":"","instruction":""}
+                """.formatted(UUID.randomUUID(), action, selection);
+        return mvc.perform(post(path).header(HttpHeaders.AUTHORIZATION, bearer(user))
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
     private void insertSearchChapter(UUID project, int number, String title, String content) {
         jdbc.sql("""
                 INSERT INTO lorebook.chapters (project_id, sync_key, number, title, content)

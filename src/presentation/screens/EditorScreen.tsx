@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, type TextStyle, View,
 } from 'react-native';
+import { useEditorAction, type EditorAiApi } from '../../application/hooks/useEditorAction';
 import type { AuthUser } from '../../domain/auth/authTypes';
 import { canEditChapter } from '../../domain/permissions/permissions';
 import { chapterStatuses, type Chapter, type ChapterStatus } from '../../domain/types/content';
@@ -9,6 +10,8 @@ import { countWords } from '../../domain/validation/chapterDraft';
 import { TITLE_MAX_LENGTH } from '../../domain/validation/contentValidation';
 import { formatManuscript, readManuscript, type ManuscriptCommand, type ManuscriptSelection } from '../../domain/writing/manuscriptFormat';
 import { theme } from '../../theme';
+import { editorColors, outlineColors } from '../editorPalette';
+import { AiUndoBar, EditorAiPanels } from '../components/EditorAiPanels';
 
 export const EDITOR_WIDE_MIN_WIDTH = 1000;
 export const editorBackground = '#19161D';
@@ -35,33 +38,13 @@ type Props = {
   onCreateChapter: () => void;
   onBack: () => void;
   onChat?: () => void;
+  /** Ações de IA no editor; ausente quando a obra não está sincronizada ou não há conta online. */
+  ai?: { api: EditorAiApi; projectId: string };
   onChangeTitle: (title: string) => void;
   onChangeStatus: (status: ChapterStatus) => void;
   onChangeContent: (text: string) => void;
   onSave: () => void;
   onDelete: () => void;
-};
-
-const outlineColors = {
-  background: '#211C26',
-  border: '#514653',
-  selected: '#392D3D',
-  text: '#FBF4ED',
-  secondary: '#C8BBC9',
-  accent: '#E6B98B',
-};
-
-const editorColors = {
-  page: '#24202A',
-  toolbar: '#2B2531',
-  accent: outlineColors.accent,
-  text: outlineColors.text,
-  muted: outlineColors.secondary,
-  border: outlineColors.border,
-  selection: '#8A5676',
-  ink: '#211622',
-  success: '#A6D0B3',
-  error: '#FFAFA5',
 };
 
 const quietWebField: TextStyle = Platform.OS === 'web'
@@ -141,7 +124,7 @@ function EditorControl({ label, text, pressedState, disabled = false, command, o
 
 export function EditorScreen({
   user, online = false, readOnly = false, wide, projectTitle, chapters, chapter, title, content, status,
-  outlineOpen, onToggleOutline, onOpenChapter, onCreateChapter, onBack, onChat, onChangeTitle, onChangeStatus,
+  outlineOpen, onToggleOutline, onOpenChapter, onCreateChapter, onBack, onChat, ai, onChangeTitle, onChangeStatus,
   onChangeContent, onSave, onDelete, saveState, errorMessage, syncStatus, receivingUpdate = false, onEditingFocus,
 }: Props) {
   const [focusedLayout, setFocusedLayout] = useState(false);
@@ -151,6 +134,7 @@ export function EditorScreen({
   const [restoredSelection, setRestoredSelection] = useState<ManuscriptSelection>();
   const selection = useRef<ManuscriptSelection>({ start: 0, end: 0 });
   const input = useRef<TextInput>(null);
+  const assistant = useEditorAction(ai?.api, ai?.projectId);
   const editingPreview = previewChapter === chapter.id;
   const titleLines = title.includes('\n') || title.length > (wide ? 44 : 23) ? 2 : 1;
   const updateFocus = (focused: boolean) => {
@@ -174,7 +158,8 @@ export function EditorScreen({
     setRestoredSelection(undefined);
     setDocumentFocused(false);
     setStatusMenuOpen(false);
-  }, [chapter.id]);
+    assistant.close();
+  }, [chapter.id, assistant.close]);
 
   useEffect(() => {
     if (!restoredSelection) return;
@@ -189,6 +174,14 @@ export function EditorScreen({
     selection.current = result.selection;
     setRestoredSelection(result.selection);
     if (result.content !== content) onChangeContent(result.content);
+  };
+
+  /** Edição vinda da IA (aplicar ou desfazer): entra como alteração pendente, com o texto novo selecionado. */
+  const applyAiEdit = (edit: { content: string; selection: ManuscriptSelection }) => {
+    input.current?.focus();
+    selection.current = edit.selection;
+    setRestoredSelection(edit.selection);
+    onChangeContent(edit.content);
   };
 
   return (
@@ -223,6 +216,9 @@ export function EditorScreen({
                 <EditorControl label="Negrito" text="B" command="bold" disabled={busy} onPress={() => applyFormat('bold')} />
                 <EditorControl label="Itálico" text="I" command="italic" disabled={busy} onPress={() => applyFormat('italic')} />
                 <EditorControl label="Novo parágrafo" text="¶" command="paragraph" disabled={busy} onPress={() => applyFormat('paragraph')} />
+                {assistant.available ? (
+                  <EditorControl label="Ações de IA" text="✦ IA" disabled={busy} onPress={() => assistant.open(selection.current)} />
+                ) : null}
               </View>
             ) : null}
             <View style={styles.documentTools}>
@@ -300,6 +296,7 @@ export function EditorScreen({
           </ScrollView>
         </View>
 
+        <AiUndoBar visible={assistant.canUndo} onUndo={() => { const edit = assistant.revert(content); if (edit) applyAiEdit(edit); }} />
         <View style={styles.footer}>
           <View style={styles.footerInfo}>
             <View style={styles.saveStatus}>
@@ -319,6 +316,7 @@ export function EditorScreen({
           ) : null}
         </View>
       </View>
+      <EditorAiPanels assistant={assistant} content={content} chapterTitle={title} onApply={applyAiEdit} />
     </KeyboardAvoidingView>
   );
 }

@@ -111,7 +111,7 @@ public class WorkChatService {
         } catch (RuntimeException failure) {
             FailureReason reason = failure instanceof Failure known ? known.reason() : FailureReason.PROVIDER_ERROR;
             recover(user, input.requestId(), reason.name());
-            throw providerProblem(reason);
+            throw AiFailureMessages.problem(reason);
         }
 
         long generatedAt = System.nanoTime();
@@ -214,25 +214,6 @@ public class WorkChatService {
         if (!credits.charge(input.requestId(), completion)) return null;
         chats.insertTurn(input.requestId(), user, project, input.question(), completion.reply().strip(), sources);
         return currentView(user, project);
-    }
-
-    private static AiProblem providerProblem(FailureReason reason) {
-        String message = switch (reason) {
-            case PROVIDER_AUTH -> "O provedor de IA recusou a chave de API. Avise o administrador.";
-            case PROVIDER_ACCESS -> "O provedor de IA restringiu o acesso a esta chamada. Avise o administrador.";
-            case PROVIDER_BILLING -> "O projeto de IA está com uma restrição de cobrança. Avise o administrador.";
-            case PROVIDER_MODEL -> "O modelo configurado está indisponível. Avise o administrador.";
-            case PROVIDER_REQUEST -> "O provedor de IA recusou os dados da solicitação.";
-            case PROVIDER_LIMIT -> "A API de IA atingiu o limite de uso.";
-            case PROVIDER_BLOCKED -> "O provedor de IA bloqueou esta geração. Revise a mensagem ou o contexto anexado.";
-            case PROVIDER_NETWORK, PROVIDER_TLS -> "O Spring Boot não conseguiu se conectar ao provedor de IA.";
-            case TIMEOUT -> "A API de IA demorou para responder. Tente novamente.";
-            case INCOMPLETE_RESPONSE -> "A API de IA interrompeu a resposta. Tente pedir uma resposta mais curta.";
-            case INVALID_RESPONSE -> "A API de IA retornou uma resposta sem texto utilizável.";
-            case INTERRUPTED, PROVIDER_ERROR -> "A IA não conseguiu responder.";
-        };
-        return new AiProblem(reason == FailureReason.PROVIDER_LIMIT ? Code.LIMIT : Code.UNAVAILABLE,
-                message + " Seu crédito foi devolvido.");
     }
 
     private void recover(UUID user, UUID id, String reason) {

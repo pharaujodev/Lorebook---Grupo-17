@@ -8,7 +8,8 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(assignableTypes = {WorkChatController.class, CreditWalletController.class, AdminAiController.class})
+@RestControllerAdvice(assignableTypes = {WorkChatController.class, EditorActionController.class,
+        CreditWalletController.class, AdminAiController.class})
 class AiErrors {
     @ExceptionHandler(AiProblem.class)
     ResponseEntity<ErrorBody> problem(AiProblem problem) {

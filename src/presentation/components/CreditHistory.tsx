@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { CreditWallet, CreditWalletApi } from '../../domain/ai/workChat';
+import { editorActionLabel } from '../../domain/ai/editorActions';
+import type { CreditEntry, CreditWallet, CreditWalletApi } from '../../domain/ai/workChat';
 import { theme } from '../../theme';
 
 const labels = { GRANT: 'Créditos concedidos', RESERVED: 'Resposta em andamento', CHARGED: 'Resposta do chat', REFUNDED: 'Crédito devolvido' };
@@ -13,6 +14,11 @@ const failures: Record<string, string> = {
   PROJECT_UNAVAILABLE: 'Obra indisponível', ACCOUNT_UNAVAILABLE: 'Conta indisponível', INTERRUPTED: 'Solicitação interrompida', PROVIDER_ERROR: 'Falha no provedor',
 };
 
+function entryLabel(entry: CreditEntry): string {
+  const action = editorActionLabel(entry.action);
+  return action && entry.kind === 'CHARGED' ? 'IA no editor: ' + action : labels[entry.kind];
+}
+
 export function CreditHistory({ wallet, admin = false }: { wallet: CreditWallet; admin?: boolean }) {
   return <>
     <Text style={styles.balance} accessibilityRole="header">{wallet.balance.toLocaleString('pt-BR')} {wallet.balance === 1 ? 'crédito' : 'créditos'}</Text>
@@ -20,7 +26,7 @@ export function CreditHistory({ wallet, admin = false }: { wallet: CreditWallet;
     {wallet.entries.map((entry) => (
       <View key={entry.kind + entry.id} style={styles.entry}>
         <View style={styles.row}>
-          <Text style={styles.label}>{labels[entry.kind]}</Text>
+          <Text style={styles.label}>{entryLabel(entry)}</Text>
           <Text style={[styles.amount, entry.kind === 'CHARGED' && styles.debit]}>
             {entry.kind === 'GRANT' || entry.kind === 'REFUNDED' ? '+' : '−'}{entry.credits}
           </Text>
