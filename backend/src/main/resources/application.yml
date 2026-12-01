@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: lorebook-api
+  datasource:
+    url: ${LOREBOOK_DB_URL}
+    username: ${LOREBOOK_DB_USER}
+    password: ${LOREBOOK_DB_PASSWORD}
+  flyway:
+    schemas: lorebook
+    default-schema: lorebook
+  mvc:
+    async:
+      request-timeout: 110s
+
+lorebook:
+  auth:
+    issuer: ${LOREBOOK_SUPABASE_URL}/auth/v1
+    jwk-set-uri: ${lorebook.auth.issuer}/.well-known/jwks.json
+  web:
+    allowed-origin: ${LOREBOOK_WEB_ORIGIN:http://localhost:8081}
+  ai:
+    gemini-api-key: ${GEMINI_API_KEY:}
+    gemini-model: ${LOREBOOK_GEMINI_MODEL:gemini-3.5-flash-lite}
+    request-limit: ${LOREBOOK_AI_REQUEST_LIMIT:100}
+    config-key: ${LOREBOOK_AI_CONFIG_KEY:}
+    allowed-hosts: ${LOREBOOK_AI_ALLOWED_HOSTS:}
+    allow-local-ollama: ${LOREBOOK_AI_ALLOW_LOCAL_OLLAMA:false}
