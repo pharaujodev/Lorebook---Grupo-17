@@ -7,11 +7,13 @@ import { canViewUsers, PermissionError, ADMIN_ONLY_MESSAGE } from '../../domain/
 import { DatabaseDiagnosticsCard } from '../components/DatabaseDiagnosticsCard';
 import { FeedbackState } from '../components/FeedbackState';
 import { AuthButton } from '../components/AuthForm';
+import { CreditPackageAdminCard } from '../components/CreditPackageAdminCard';
+import type { CreditPackageAdminApi } from '../../domain/credits/creditStore';
 import type { AiAdminApi } from '../../domain/ai/workChat';
 import { AiIntegrationCard } from '../components/AiIntegrationCard';
 import { theme } from '../../theme';
 
-type Props = { store: AdminStore; user: AuthUser; online?: boolean; chatApi?: AiAdminApi; onBack: () => void; onOpenUser: (id: string) => void };
+type Props = { store: AdminStore; user: AuthUser; online?: boolean; chatApi?: AiAdminApi & CreditPackageAdminApi; onBack: () => void; onOpenUser: (id: string) => void };
 
 export function AdminScreen({ store, user, online = false, chatApi, onBack, onOpenUser }: Props) {
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -45,7 +47,10 @@ export function AdminScreen({ store, user, online = false, chatApi, onBack, onOp
   </ScrollView>;
 
   return <ScrollView contentContainerStyle={styles.content}>
-    {chatApi ? <AiIntegrationCard api={chatApi} /> : null}
+    {chatApi ? <>
+      <AiIntegrationCard api={chatApi} />
+      <CreditPackageAdminCard api={chatApi} />
+    </> : null}
     <Text style={styles.title} accessibilityRole="header">Usuários cadastrados</Text>
     <Text style={styles.help}>{online ? 'Consulta das contas que já acessaram o LoreBook online.' : 'Consulta das contas deste dispositivo. Todos os perfis podem escrever; apenas Administrador acessa esta área.'}</Text>
     {loading ? <FeedbackState kind="loading" title="Carregando usuários" message={online ? "Consultando as contas online." : "Consultando as contas salvas neste dispositivo."} />

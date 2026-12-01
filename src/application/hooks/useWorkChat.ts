@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { randomUUID } from 'expo-crypto';
-import type { ChatInput, ChatView, WorkChatApi } from '../../domain/ai/workChat';
+import { CHAT_PRICE, type ChatInput, type ChatView, type WorkChatApi } from '../../domain/ai/workChat';
+import { useInsufficientCredits } from './useInsufficientCredits';
 import { OnlineApiProblem } from '../../infrastructure/api/onlineApi';
 
 export function useWorkChat(api: WorkChatApi, projectId: string) {
+  const { beforeAction, afterBalanceError, purchaseRevision } = useInsufficientCredits();
   const [view, setView] = useState<ChatView | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -36,10 +38,12 @@ export function useWorkChat(api: WorkChatApi, projectId: string) {
     const controller = new AbortController();
     void refresh(controller.signal);
     return () => controller.abort();
-  }, [refresh]);
+  }, [refresh, purchaseRevision]);
 
   async function send(question: string, context: string, searchWork: boolean): Promise<boolean> {
     if (request.current) return false;
+    const need = { action: 'Enviar mensagem', cost: view?.price ?? CHAT_PRICE, balance: view?.balance ?? null };
+    if (!retry && beforeAction(need)) return false;
     const input = retry ?? { requestId: randomUUID(), question, context, searchWork };
     request.current = true;
     loadSequence.current++;
@@ -72,6 +76,10 @@ export function useWorkChat(api: WorkChatApi, projectId: string) {
       frame = undefined;
       setPartial('');
       setSending('');
+      if (await afterBalanceError(failure, need, async () => (await refresh())?.balance ?? null)) {
+        setRetry(null);
+        return false;
+      }
       const inProgress = failure instanceof OnlineApiProblem && failure.code === 'IN_PROGRESS';
       const ambiguous = !(failure instanceof OnlineApiProblem);
       if (inProgress || ambiguous) setRetry(input);

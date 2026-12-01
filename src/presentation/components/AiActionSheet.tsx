@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EDITOR_LIMITS, editorActions, type EditorActionId } from '../../domain/ai/editorActions';
 import { theme } from '../../theme';
@@ -7,6 +7,7 @@ import { editorColors, outlineColors } from '../editorPalette';
 
 type Props = {
   visible: boolean;
+  covered: boolean;
   generating: boolean;
   hasSelection: boolean;
   balance: number | null;
@@ -18,7 +19,7 @@ type Props = {
 const credits = (amount: number) => `${amount} ${amount === 1 ? 'crédito' : 'créditos'}`;
 
 /** Folha inferior com as ações de IA. Tocar numa ação já é a confirmação; o custo aparece em cada linha. */
-export function AiActionSheet({ visible, generating, hasSelection, balance, error, onRun, onClose }: Props) {
+export function AiActionSheet({ visible, covered, generating, hasSelection, balance, error, onRun, onClose }: Props) {
   const [instructionOpen, setInstructionOpen] = useState(false);
   const [instruction, setInstruction] = useState('');
 
@@ -28,55 +29,54 @@ export function AiActionSheet({ visible, generating, hasSelection, balance, erro
 
   const close = () => { if (!generating) onClose(); };
 
+  if (!visible || covered) return null;
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
-      <SafeAreaView style={styles.scrim}>
-        <Pressable accessibilityLabel="Fechar ações de IA" style={styles.dismiss} onPress={close} />
-        <View style={styles.sheet} accessibilityViewIsModal>
-          <View style={styles.handle} />
-          <Text accessibilityRole="header" style={styles.title}>IA no editor</Text>
-          {generating ? (
-            <View style={styles.generating} accessibilityLiveRegion="polite">
-              <ActivityIndicator color={editorColors.accent} />
-              <Text style={styles.generatingText}>Escrevendo a sugestão…</Text>
-            </View>
-          ) : (
-            <>
-              {!hasSelection ? (
-                <Text style={styles.hint}>Selecione um trecho para reescrever, melhorar diálogo ou intensificar emoção.</Text>
-              ) : null}
-              {editorActions.map((action) => {
-                const disabled = action.needsSelection && !hasSelection;
-                return (
-                  <Pressable key={action.id} accessibilityRole="button" accessibilityState={{ disabled }}
-                    accessibilityLabel={`${action.label}, ${credits(action.price)}`} disabled={disabled}
-                    onPress={() => onRun(action.id, instruction)}
-                    style={({ pressed }) => [styles.action, pressed && styles.pressed, disabled && styles.disabled]}>
-                    <View style={styles.actionText}>
-                      <Text style={styles.actionLabel}>{action.label}</Text>
-                      <Text style={styles.actionHint}>{action.hint}</Text>
-                    </View>
-                    <Text style={styles.price}>{credits(action.price)}</Text>
-                  </Pressable>
-                );
-              })}
-              {instructionOpen ? (
-                <TextInput accessibilityLabel="Instrução para a IA" value={instruction} onChangeText={setInstruction}
-                  maxLength={EDITOR_LIMITS.instruction} placeholder="mais sombrio, do ponto de vista da Lyra…"
-                  placeholderTextColor={editorColors.muted} selectionColor={editorColors.selection} style={styles.instruction} />
-              ) : (
-                <Pressable accessibilityRole="button" onPress={() => setInstructionOpen(true)}
-                  style={({ pressed }) => [styles.addInstruction, pressed && styles.pressed]}>
-                  <Text style={styles.addInstructionText}>+ Adicionar instrução</Text>
+    <SafeAreaView style={styles.scrim}>
+      <Pressable accessibilityLabel="Fechar ações de IA" style={styles.dismiss} onPress={close} />
+      <View style={styles.sheet} accessibilityViewIsModal>
+        <View style={styles.handle} />
+        <Text accessibilityRole="header" style={styles.title}>IA no editor</Text>
+        {generating ? (
+          <View style={styles.generating} accessibilityLiveRegion="polite">
+            <ActivityIndicator color={editorColors.accent} />
+            <Text style={styles.generatingText}>Escrevendo a sugestão…</Text>
+          </View>
+        ) : (
+          <>
+            {!hasSelection ? (
+              <Text style={styles.hint}>Selecione um trecho para reescrever, melhorar diálogo ou intensificar emoção.</Text>
+            ) : null}
+            {editorActions.map((action) => {
+              const disabled = action.needsSelection && !hasSelection;
+              return (
+                <Pressable key={action.id} accessibilityRole="button" accessibilityState={{ disabled }}
+                  accessibilityLabel={`${action.label}, ${credits(action.price)}`} disabled={disabled}
+                  onPress={() => onRun(action.id, instruction)}
+                  style={({ pressed }) => [styles.action, pressed && styles.pressed, disabled && styles.disabled]}>
+                  <View style={styles.actionText}>
+                    <Text style={styles.actionLabel}>{action.label}</Text>
+                    <Text style={styles.actionHint}>{action.hint}</Text>
+                  </View>
+                  <Text style={styles.price}>{credits(action.price)}</Text>
                 </Pressable>
-              )}
-            </>
-          )}
-          {error ? <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null}
-          <Text style={styles.balance}>{balance == null ? 'Consultando saldo…' : `Saldo: ${credits(balance)}`}</Text>
-        </View>
-      </SafeAreaView>
-    </Modal>
+              );
+            })}
+            {instructionOpen ? (
+              <TextInput accessibilityLabel="Instrução para a IA" value={instruction} onChangeText={setInstruction}
+                maxLength={EDITOR_LIMITS.instruction} placeholder="mais sombrio, do ponto de vista da Lyra…"
+                placeholderTextColor={editorColors.muted} selectionColor={editorColors.selection} style={styles.instruction} />
+            ) : (
+              <Pressable accessibilityRole="button" onPress={() => setInstructionOpen(true)}
+                style={({ pressed }) => [styles.addInstruction, pressed && styles.pressed]}>
+                <Text style={styles.addInstructionText}>+ Adicionar instrução</Text>
+              </Pressable>
+            )}
+          </>
+        )}
+        {error ? <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null}
+        <Text style={styles.balance}>{balance == null ? 'Consultando saldo…' : `Saldo: ${credits(balance)}`}</Text>
+      </View>
+    </SafeAreaView>
   );
 }
 

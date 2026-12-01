@@ -16,6 +16,7 @@ import { RegisterScreen } from '../screens/RegisterScreen';
 import { LegacyMigrationScreen } from '../screens/LegacyMigrationScreen';
 import { Workspace } from '../Workspace';
 import { FeedbackProvider } from './FeedbackProvider';
+import { CreditFlowHost } from './CreditFlowHost';
 import { FeedbackState } from './FeedbackState';
 import { theme } from '../../theme';
 
@@ -48,10 +49,12 @@ function AccountWorkspace({ db, user, config, account }: { db: SQLiteDatabase; u
 
   return (
     <FeedbackProvider>
-      <Workspace chatApi={chatApi} planningStore={planningStore} user={user} store={store} adminStore={adminStore} sync={sync}
-        onSignOut={() => close('', true)} accountNotice={notice}
-        renderMigration={(onImported) => <LegacyMigrationScreen target={db} owner={user}
-          onlineProjectIds={onlineProjectIds} onImported={onImported} />} />
+      <CreditFlowHost api={chatApi}>
+        <Workspace chatApi={chatApi} planningStore={planningStore} user={user} store={store} adminStore={adminStore} sync={sync}
+          onSignOut={() => close('', true)} accountNotice={notice}
+          renderMigration={(onImported) => <LegacyMigrationScreen target={db} owner={user}
+            onlineProjectIds={onlineProjectIds} onImported={onImported} />} />
+      </CreditFlowHost>
     </FeedbackProvider>
   );
 }

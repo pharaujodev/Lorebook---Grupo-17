@@ -15,6 +15,11 @@ const failures: Record<string, string> = {
 };
 
 function entryLabel(entry: CreditEntry): string {
+  if (entry.kind === 'GRANT') {
+    if (entry.source === 'WELCOME') return 'Boas-vindas';
+    if (entry.source === 'PURCHASE') return 'Compra: ' + (entry.reason ?? 'Pacote de créditos');
+    return 'Concessão da equipe';
+  }
   const action = editorActionLabel(entry.action);
   return action && entry.kind === 'CHARGED' ? 'IA no editor: ' + action : labels[entry.kind];
 }
@@ -32,7 +37,7 @@ export function CreditHistory({ wallet, admin = false }: { wallet: CreditWallet;
           </Text>
         </View>
         <Text style={styles.detail}>{new Date(entry.createdAt).toLocaleString('pt-BR')}</Text>
-        {entry.reason ? <Text style={styles.detail}>{entry.reason}</Text> : null}
+        {entry.reason && entry.source !== 'WELCOME' && entry.source !== 'PURCHASE' ? <Text style={styles.detail}>{entry.reason}</Text> : null}
         {admin && entry.grantedBy ? <Text selectable style={styles.detail}>Concedido por {entry.grantedBy}</Text> : null}
         {admin && (entry.inputTokens != null || entry.outputTokens != null) ? <Text style={styles.detail}>
           {[entry.inputTokens != null && entry.inputTokens + ' tokens de entrada',

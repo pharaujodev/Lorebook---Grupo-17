@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme } from '../../theme';
 import { editorColors, outlineColors } from '../editorPalette';
 
 type Props = {
   visible: boolean;
+  covered: boolean;
   title: string;
   suggestion: string;
   original: string;
@@ -19,57 +20,56 @@ type Props = {
 };
 
 /** Prévia da sugestão: nada entra no capítulo sem "Aplicar". O autor pode editar o texto antes. */
-export function AiSuggestionPreview({ visible, title, suggestion, original, price, busy, error, onChange, onApply, onAgain, onDiscard }: Props) {
+export function AiSuggestionPreview({ visible, covered, title, suggestion, original, price, busy, error, onChange, onApply, onAgain, onDiscard }: Props) {
   const [showOriginal, setShowOriginal] = useState(false);
   useEffect(() => { if (visible) setShowOriginal(false); }, [visible]);
   const canCompare = original.trim().length > 0;
 
+  if (!visible || covered) return null;
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={() => { if (!busy) onDiscard(); }}>
-      <SafeAreaView style={styles.scrim}>
-        <View style={styles.sheet} accessibilityViewIsModal>
-          <View style={styles.header}>
-            <Text accessibilityRole="header" style={styles.title}>{showOriginal ? 'Trecho original' : title}</Text>
-            {canCompare ? (
-              <Pressable accessibilityRole="button" onPress={() => setShowOriginal((value) => !value)}
-                style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}>
-                <Text style={styles.toggleText}>{showOriginal ? 'Ver sugestão' : 'Ver original'}</Text>
-              </Pressable>
-            ) : null}
-          </View>
-          <ScrollView style={styles.body} keyboardShouldPersistTaps="handled">
-            {busy ? (
-              <View style={styles.busy} accessibilityLiveRegion="polite">
-                <ActivityIndicator color={editorColors.accent} />
-                <Text style={styles.muted}>Escrevendo outra versão…</Text>
-              </View>
-            ) : showOriginal ? (
-              <Text selectable style={styles.text}>{original}</Text>
-            ) : (
-              <TextInput accessibilityLabel="Sugestão da IA, editável" value={suggestion} onChangeText={onChange}
-                multiline textAlignVertical="top" selectionColor={editorColors.selection} style={[styles.text, styles.editable]} />
-            )}
-          </ScrollView>
-          {error ? <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null}
-          <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || !suggestion.trim() }}
-            disabled={busy || !suggestion.trim()} onPress={onApply}
-            style={({ pressed }) => [styles.primary, pressed && styles.primaryPressed, (busy || !suggestion.trim()) && styles.disabled]}>
-            <Text style={styles.primaryText}>Aplicar</Text>
-          </Pressable>
-          <View style={styles.row}>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Outra versão, ${price} ${price === 1 ? 'crédito' : 'créditos'}`}
-              accessibilityState={{ disabled: busy }} disabled={busy} onPress={onAgain}
-              style={({ pressed }) => [styles.secondary, pressed && styles.pressed, busy && styles.disabled]}>
-              <Text style={styles.secondaryText}>Outra versão · {price}</Text>
+    <SafeAreaView style={styles.scrim}>
+      <View style={styles.sheet} accessibilityViewIsModal>
+        <View style={styles.header}>
+          <Text accessibilityRole="header" style={styles.title}>{showOriginal ? 'Trecho original' : title}</Text>
+          {canCompare ? (
+            <Pressable accessibilityRole="button" onPress={() => setShowOriginal((value) => !value)}
+              style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}>
+              <Text style={styles.toggleText}>{showOriginal ? 'Ver sugestão' : 'Ver original'}</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={onDiscard}
-              style={({ pressed }) => [styles.secondary, pressed && styles.pressed, busy && styles.disabled]}>
-              <Text style={styles.secondaryText}>Descartar</Text>
-            </Pressable>
-          </View>
+          ) : null}
         </View>
-      </SafeAreaView>
-    </Modal>
+        <ScrollView style={styles.body} keyboardShouldPersistTaps="handled">
+          {busy ? (
+            <View style={styles.busy} accessibilityLiveRegion="polite">
+              <ActivityIndicator color={editorColors.accent} />
+              <Text style={styles.muted}>Escrevendo outra versão…</Text>
+            </View>
+          ) : showOriginal ? (
+            <Text selectable style={styles.text}>{original}</Text>
+          ) : (
+            <TextInput accessibilityLabel="Sugestão da IA, editável" value={suggestion} onChangeText={onChange}
+              multiline textAlignVertical="top" selectionColor={editorColors.selection} style={[styles.text, styles.editable]} />
+          )}
+        </ScrollView>
+        {error ? <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={styles.error}>{error}</Text> : null}
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || !suggestion.trim() }}
+          disabled={busy || !suggestion.trim()} onPress={onApply}
+          style={({ pressed }) => [styles.primary, pressed && styles.primaryPressed, (busy || !suggestion.trim()) && styles.disabled]}>
+          <Text style={styles.primaryText}>Aplicar</Text>
+        </Pressable>
+        <View style={styles.row}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Outra versão, ${price} ${price === 1 ? 'crédito' : 'créditos'}`}
+            accessibilityState={{ disabled: busy }} disabled={busy} onPress={onAgain}
+            style={({ pressed }) => [styles.secondary, pressed && styles.pressed, busy && styles.disabled]}>
+            <Text style={styles.secondaryText}>Outra versão · {price}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={onDiscard}
+            style={({ pressed }) => [styles.secondary, pressed && styles.pressed, busy && styles.disabled]}>
+            <Text style={styles.secondaryText}>Descartar</Text>
+          </Pressable>
+        </View>
+      </View>
+    </SafeAreaView>
   );
 }
 

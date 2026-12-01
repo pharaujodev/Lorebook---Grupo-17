@@ -1,10 +1,12 @@
+import type { CreditPackageAdminApi, CreditStoreApi } from '../../domain/credits/creditStore';
+import { createCreditStoreApi } from './creditStoreApi';
 import type { EditorActionResult } from '../../domain/ai/editorActions';
 import type { AiApi, AiIntegration, ChatView, CreditWallet } from '../../domain/ai/workChat';
 import { OnlineRequestError, requestOnline, type OnlineApiConfig, type OnlineSession } from './onlineApi';
 import { requestWorkChatStream } from './workChatStream';
 
 export function createWorkChatApi(config: OnlineApiConfig,
-  getSession: (expiredToken?: string) => Promise<OnlineSession>): AiApi {
+  getSession: (expiredToken?: string) => Promise<OnlineSession>): AiApi & CreditStoreApi & CreditPackageAdminApi {
   async function withSession<T>(run: (session: OnlineSession, signal: AbortSignal) => Promise<T>, timeout: number,
     signal?: AbortSignal): Promise<T> {
     const deadline = new AbortController();
@@ -39,6 +41,7 @@ export function createWorkChatApi(config: OnlineApiConfig,
   }
 
   return {
+    ...createCreditStoreApi(request),
     view: (projectId, signal) => request<ChatView>(chat(projectId), 'GET', undefined, signal),
     send: (projectId, input, onText) => onText
       ? withSession((session, deadline) => requestWorkChatStream(config, session, chat(projectId) + '/stream',

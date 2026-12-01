@@ -1,9 +1,10 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useContext, useEffect, useRef } from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { EditorActionState } from '../../application/hooks/useEditorAction';
 import { editorAction } from '../../domain/ai/editorActions';
 import type { ManuscriptSelection } from '../../domain/writing/manuscriptFormat';
 import { editorColors, outlineColors } from '../editorPalette';
+import { EditorCreditSurface } from './CreditFlowHost';
 import { AiActionSheet } from './AiActionSheet';
 import { AiSuggestionPreview } from './AiSuggestionPreview';
 
@@ -16,20 +17,27 @@ export function EditorAiPanels({ assistant, content, chapterTitle, onApply }: {
   chapterTitle: string;
   onApply: (edit: Edit) => void;
 }) {
+  const creditSurface = useContext(EditorCreditSurface);
+  const closeOnExit = useRef<(() => void) | undefined>(undefined);
+  closeOnExit.current = creditSurface?.close;
+  useEffect(() => () => closeOnExit.current?.(), []);
+
   const { phase, action, suggestion } = assistant;
   const previewing = phase === 'preview' || (phase === 'generating' && !!suggestion);
   const definition = action ? editorAction(action) : null;
   return (
-    <>
-      <AiActionSheet visible={(phase === 'choosing' || phase === 'generating') && !previewing}
+    <Modal visible={phase !== 'closed' || !!creditSurface} transparent animationType="slide"
+      onRequestClose={creditSurface?.back ?? (() => { if (phase !== 'generating') assistant.close(); })}>
+      <AiActionSheet visible={(phase === 'choosing' || phase === 'generating') && !previewing} covered={!!creditSurface}
         generating={phase === 'generating'} hasSelection={assistant.selection.start !== assistant.selection.end}
         balance={assistant.balance} error={assistant.error}
         onRun={(id, instruction) => assistant.run(id, instruction, content, chapterTitle)} onClose={assistant.close} />
-      <AiSuggestionPreview visible={previewing} title={definition?.label ?? 'Sugestão'} suggestion={suggestion}
+      <AiSuggestionPreview visible={previewing} covered={!!creditSurface} title={definition?.label ?? 'Sugestão'} suggestion={suggestion}
         original={assistant.original} price={definition?.price ?? 1} busy={phase === 'generating'} error={assistant.error}
         onChange={assistant.editSuggestion} onDiscard={assistant.close} onAgain={assistant.again}
         onApply={() => { const edit = assistant.accept(content); if (edit) onApply(edit); }} />
-    </>
+      {creditSurface?.body}
+    </Modal>
   );
 }
 

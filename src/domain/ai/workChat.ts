@@ -15,6 +15,7 @@ export type CreditEntry = {
   credits: number;
   createdAt: string;
   reason?: string | null;
+  source?: 'ADMIN' | 'WELCOME' | 'PURCHASE' | null;
   grantedBy?: string | null;
   model?: string | null;
   inputTokens?: number | null;

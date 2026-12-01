@@ -3,6 +3,7 @@ import {
   ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet,
   Switch, Text, TextInput, useWindowDimensions, View,
 } from 'react-native';
+import { useCreditFlow } from '../../application/contexts/CreditFlowContext';
 import { useFeedback } from '../../application/contexts/FeedbackContext';
 import { useChatAttachments } from '../../application/hooks/useChatAttachments';
 import { useWorkChat } from '../../application/hooks/useWorkChat';
@@ -26,6 +27,7 @@ type Props = { api: WorkChatApi; walletApi: CreditWalletApi; projectId: string; 
 
 export function WorkChatScreen({ api, walletApi, projectId, localId, planning, onOpenChapter }: Props) {
   const chat = useWorkChat(api, projectId);
+  const creditFlow = useCreditFlow();
   const { confirm } = useFeedback();
   const wide = useWindowDimensions().width >= 920;
   const [question, setQuestion] = useState('');
@@ -48,7 +50,7 @@ export function WorkChatScreen({ api, walletApi, projectId, localId, planning, o
   const available = chat.view?.available === true;
   const sufficient = (chat.view?.balance ?? 0) >= price;
   const locked = chat.busy || !!chat.retry;
-  const canSend = !!chat.retry || (available && sufficient && !!question.trim() && !contextTooLong);
+  const canSend = !!chat.retry || (available && (sufficient || creditFlow !== null) && !!question.trim() && !contextTooLong);
 
   async function send() {
     if (!canSend) return;
@@ -70,7 +72,7 @@ export function WorkChatScreen({ api, walletApi, projectId, localId, planning, o
       <View style={[styles.conversation, wide && styles.conversationWide]}>
         <View style={[styles.header, wide && styles.headerWide]}>
           <Text accessibilityRole="header" style={styles.sectionTitle}>Conversa</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Abrir extrato de créditos" onPress={() => setDialog('credits')}
+          <Pressable accessibilityRole="button" accessibilityLabel="Abrir extrato de créditos" onPress={() => creditFlow ? creditFlow.openCreditWallet() : setDialog('credits')}
             style={({ pressed }) => [styles.wallet, pressed && styles.pressed]}>
             <Text style={styles.controlText}>{chat.view ? chat.view.balance.toLocaleString('pt-BR') : '–'} {chat.view?.balance === 1 ? 'crédito' : 'créditos'}</Text>
             <Text style={styles.small}>Extrato</Text>
@@ -136,7 +138,7 @@ export function WorkChatScreen({ api, walletApi, projectId, localId, planning, o
           {!available ? <View style={styles.status}><Text style={styles.small}>O chat está pausado.</Text>
             <Pressable accessibilityRole="button" onPress={() => { void chat.refresh(); }} style={styles.link}><Text style={styles.controlText}>Atualizar</Text></Pressable>
           </View> : null}
-          {available && !sufficient && !chat.retry ? <View style={styles.status}>
+          {available && !sufficient && !chat.retry && !creditFlow ? <View style={styles.status}>
             <Text style={styles.small}>Peça créditos ao administrador para começar.</Text>
             <Pressable accessibilityRole="button" onPress={() => { void chat.refresh(); }} style={styles.link}><Text style={styles.controlText}>Atualizar saldo</Text></Pressable>
           </View> : null}

@@ -12,6 +12,7 @@ import { useRecentWriting } from '../application/hooks/useRecentWriting';
 import type { AccountSync } from '../application/hooks/useAccountSync';
 import type { LocalSync } from '../application/hooks/useLocalSync';
 import type { AiApi } from '../domain/ai/workChat';
+import type { CreditPackageAdminApi } from '../domain/credits/creditStore';
 import { WorkChatScreen } from './screens/WorkChatScreen';
 import type { PlanningStore } from '../domain/planning/planning';
 import { PlanningScreen } from './screens/PlanningScreen';
@@ -43,7 +44,7 @@ type EditorDestination = { screen: ScreenName } | { chapterId: string };
 const workScreens = new Set<ScreenName>(['workHome', 'workChat', 'editProject', 'chapters', 'newChapter', 'editor', 'characters', 'bible', 'notes']);
 
 type WorkspaceProps = { user: AuthUser; store: ContentStore; adminStore: AdminStore; sync?: LocalSync | AccountSync; onSignOut?: () => void | Promise<void>;
-  planningStore: PlanningStore; chatApi?: AiApi; accountNotice?: string; renderMigration?: (onImported: () => void) => React.ReactNode };
+  planningStore: PlanningStore; chatApi?: AiApi & CreditPackageAdminApi; accountNotice?: string; renderMigration?: (onImported: () => void) => React.ReactNode };
 
 export function Workspace({ user, store, adminStore, sync, onSignOut, planningStore, chatApi, accountNotice, renderMigration }: WorkspaceProps) {
   const online = !!onSignOut;

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { randomUUID } from 'expo-crypto';
 import {
-  applyEditorSuggestion, EditorActionError, prepareEditorAction,
+  applyEditorSuggestion, editorAction, EditorActionError, prepareEditorAction,
   type EditorActionApi, type EditorActionDraft, type EditorActionId, type EditorTarget,
 } from '../../domain/ai/editorActions';
 import type { CreditWalletApi } from '../../domain/ai/workChat';
 import type { ManuscriptSelection } from '../../domain/writing/manuscriptFormat';
+import { useInsufficientCredits } from './useInsufficientCredits';
 
 export type EditorAiApi = EditorActionApi & CreditWalletApi;
 export type EditorActionPhase = 'closed' | 'choosing' | 'generating' | 'preview';
@@ -26,8 +27,10 @@ export function useEditorAction(api: EditorAiApi | undefined, projectId: string 
   const [error, setError] = useState('');
   const [pending, setPending] = useState<Pending | null>(null);
   const [undo, setUndo] = useState<{ previous: Edit; applied: string } | null>(null);
+  const { beforeAction, afterBalanceError, purchaseRevision } = useInsufficientCredits();
   const sequence = useRef(0);
   const available = !!api && !!projectId;
+  const active = phase !== 'closed';
 
   useEffect(() => () => { sequence.current++; }, []);
   useEffect(() => {
@@ -36,8 +39,24 @@ export function useEditorAction(api: EditorAiApi | undefined, projectId: string 
     return () => clearTimeout(timer);
   }, [undo]);
 
+  useEffect(() => {
+    if (!api || !active) return;
+    const controller = new AbortController();
+    const current = sequence.current;
+    void api.wallet(controller.signal).then((wallet) => {
+      if (!controller.signal.aborted && current === sequence.current) setBalance(wallet.balance);
+    }).catch(() => undefined);
+    return () => controller.abort();
+  }, [api, active, purchaseRevision]);
+
   const request = useCallback(async (next: Pending) => {
-    if (!api || !projectId) return;
+    if (!api || !projectId || phase === 'generating') return;
+    const { label, price } = editorAction(next.action);
+    const need = { origin: 'editor' as const, action: label, cost: price, balance };
+    if (beforeAction(need)) {
+      setError('');
+      return;
+    }
     const current = ++sequence.current;
     setPending(next);
     setPhase('generating');
@@ -50,21 +69,29 @@ export function useEditorAction(api: EditorAiApi | undefined, projectId: string 
       setPhase('preview');
     } catch (failure) {
       if (current !== sequence.current) return;
-      setError(failure instanceof Error ? failure.message : 'A IA não conseguiu responder.');
+      const isCurrent = () => current === sequence.current;
+      const handled = await afterBalanceError(failure, need, async () => {
+        const wallet = await api.wallet().catch(() => null);
+        const latest = wallet?.balance ?? null;
+        if (isCurrent()) setBalance(latest);
+        return latest;
+      }, isCurrent);
+      if (!isCurrent()) return;
+      if (!handled) setError(failure instanceof Error ? failure.message : 'A IA não conseguiu responder.');
       setPhase(suggestion ? 'preview' : 'choosing');
     }
-  }, [api, projectId, suggestion]);
+  }, [api, projectId, phase, balance, suggestion, beforeAction, afterBalanceError]);
 
   /** Abre a folha guardando a seleção do momento, que é o trecho que a ação vai usar. */
   const open = useCallback((current: ManuscriptSelection) => {
     if (!api) return;
-    const opened = ++sequence.current;
+    sequence.current++;
+    setBalance(null);
     setSelection(current);
     setSuggestion('');
     setPending(null);
     setError('');
     setPhase('choosing');
-    api.wallet().then((wallet) => { if (opened === sequence.current) setBalance(wallet.balance); }).catch(() => undefined);
   }, [api]);
 
   const run = useCallback((action: EditorActionId, instruction: string, content: string, chapterTitle: string) => {
