@@ -23,7 +23,7 @@ public class CreditWallets {
         lockAccountAndRecover(user);
         var entries = credits.usage(user).stream()
                 .map(entry -> new AuthorEntry(entry.id(), entry.kind(), entry.credits(), entry.createdAt(), entry.reason(),
-                        entry.action()))
+                        entry.action(), entry.source()))
                 .toList();
         return new AuthorWallet(credits.balance(user), entries);
     }

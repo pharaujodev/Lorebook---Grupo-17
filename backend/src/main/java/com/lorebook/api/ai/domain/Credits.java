@@ -13,11 +13,11 @@ public final class Credits {
     public enum Status { RESERVED, CHARGED, REFUNDED }
 
     public record Usage(UUID id, String kind, int credits, Instant createdAt, String reason, UUID grantedBy,
-                        String model, Integer inputTokens, Integer outputTokens, String failure, String action) {}
+                        String model, Integer inputTokens, Integer outputTokens, String failure, String action, String source) {}
 
     public record Wallet(long balance, List<Usage> entries) {}
 
-    public record AuthorEntry(UUID id, String kind, int credits, Instant createdAt, String reason, String action) {}
+    public record AuthorEntry(UUID id, String kind, int credits, Instant createdAt, String reason, String action, String source) {}
 
     public record AuthorWallet(long balance, List<AuthorEntry> entries) {}
 

@@ -13,6 +13,8 @@ spring:
       request-timeout: 110s
 
 lorebook:
+  payments:
+    mode: ${LOREBOOK_PAYMENTS_MODE:simulated}
   auth:
     issuer: ${LOREBOOK_SUPABASE_URL}/auth/v1
     jwk-set-uri: ${lorebook.auth.issuer}/.well-known/jwks.json

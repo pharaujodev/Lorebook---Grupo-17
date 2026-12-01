@@ -6,6 +6,7 @@ import com.lorebook.api.accounts.domain.DatabaseSummary;
 import com.lorebook.api.accounts.domain.OnlineAccount;
 import com.lorebook.api.accounts.domain.OnlineAccount.Role;
 import com.lorebook.api.accounts.domain.OnlineAccount.Status;
+import com.lorebook.api.ai.domain.WelcomeBonus;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
@@ -13,6 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class PostgresOnlineAccountRepository implements OnlineAccountRepository {
@@ -35,12 +37,20 @@ public class PostgresOnlineAccountRepository implements OnlineAccountRepository 
     }
 
     @Override
+    @Transactional
     public void createIfAbsent(UUID id, String email) {
-        jdbc.sql("""
+        boolean created = jdbc.sql("""
                 INSERT INTO lorebook.accounts (user_id, email)
                 VALUES (:id, :email)
                 ON CONFLICT (user_id) DO NOTHING
-                """).param("id", id).param("email", email).update();
+                """).param("id", id).param("email", email).update() == 1;
+        int bonus = WelcomeBonus.forAccountCreation(created);
+        if (bonus == 0) return;
+        jdbc.sql("""
+                INSERT INTO lorebook.ai_credit_grants (id, user_id, credits, reason, source)
+                VALUES (gen_random_uuid(), :id, :bonus, 'Bônus de boas-vindas', 'WELCOME')
+                ON CONFLICT (user_id) WHERE source = 'WELCOME' DO NOTHING
+                """).param("id", id).param("bonus", bonus).update();
     }
 
     @Override

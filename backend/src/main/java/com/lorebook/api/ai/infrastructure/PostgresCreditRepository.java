@@ -56,11 +56,11 @@ public class PostgresCreditRepository implements CreditRepository {
         return jdbc.sql("""
                 SELECT id, 'GRANT' AS kind, credits, created_at, reason, granted_by,
                        NULL AS model, NULL::int AS input_tokens, NULL::int AS output_tokens, NULL AS failure,
-                       NULL AS action
+                       NULL AS action, source
                 FROM lorebook.ai_credit_grants WHERE user_id = :user
                 UNION ALL
                 SELECT id, status AS kind, credits, created_at, NULL, NULL::uuid,
-                       model, input_tokens, output_tokens, failure, action
+                       model, input_tokens, output_tokens, failure, action, NULL AS source
                 FROM lorebook.ai_chat_requests WHERE user_id = :user
                 ORDER BY created_at DESC, id DESC LIMIT 40
                 """).param("user", user).query((row, index) -> new Usage(
@@ -68,7 +68,7 @@ public class PostgresCreditRepository implements CreditRepository {
                 row.getObject("created_at", OffsetDateTime.class).toInstant(), row.getString("reason"),
                 row.getObject("granted_by", UUID.class), row.getString("model"),
                 row.getObject("input_tokens", Integer.class), row.getObject("output_tokens", Integer.class),
-                row.getString("failure"), row.getString("action"))).list();
+                row.getString("failure"), row.getString("action"), row.getString("source"))).list();
     }
 
     @Override

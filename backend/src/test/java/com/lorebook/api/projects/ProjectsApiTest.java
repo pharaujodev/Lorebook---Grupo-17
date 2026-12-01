@@ -14,6 +14,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.lorebook.api.ai.application.WorkChatProvider;
+import com.lorebook.api.ai.application.PaymentConfirmationService;
+import com.lorebook.api.ai.application.PaymentGateway.Confirmation;
 import com.lorebook.api.ai.domain.AiIntegration.ModelOption;
 import com.lorebook.api.ai.domain.WorkChat.Completion;
 import com.lorebook.api.ai.domain.WorkChat.Message;
@@ -79,6 +81,9 @@ class ProjectsApiTest {
 
     @Autowired
     private TestChatProvider chatProvider;
+
+    @Autowired
+    private PaymentConfirmationService payments;
 
 
     private MockMvc mvc;
@@ -439,6 +444,93 @@ class ProjectsApiTest {
     }
 
     @Test
+    void bonusDeBoasVindasApareceUmaVezNoExtrato() throws Exception {
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(get("/api/credits").header(HttpHeaders.AUTHORIZATION, bearer(alice)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.balance").value(20))
+                    .andExpect(jsonPath("$.entries.length()").value(1))
+                    .andExpect(jsonPath("$.entries[0].source").value("WELCOME"));
+        }
+    }
+
+    @Test
+    void pedidoIdempotenteGuardaPrecoConfirmaUmaVezEProtegeDono() throws Exception {
+        UUID id = UUID.randomUUID();
+        mvc.perform(get("/api/credits/packages").header(HttpHeaders.AUTHORIZATION, bearer(alice)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.paymentMode").value("simulated"))
+                .andExpect(jsonPath("$.packages.length()").value(3));
+        submitPurchase(id, "credits-50", false).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING")).andExpect(jsonPath("$.balance").value(20))
+                .andExpect(jsonPath("$.payment.qrExample").value("EXEMPLO-" + id));
+        jdbc.sql("UPDATE lorebook.credit_packages SET price_cents = 590, credits = 60 WHERE code = 'credits-50'").update();
+        submitPurchase(id, "credits-50", false).andExpect(status().isOk())
+                .andExpect(jsonPath("$.priceCents").value(490)).andExpect(jsonPath("$.credits").value(50));
+        mvc.perform(get("/api/credits/orders/" + id).header(HttpHeaders.AUTHORIZATION, bearer(bruna)))
+                .andExpect(status().isNotFound());
+
+        payments.confirm(new Confirmation("simulated:" + id, 590, true));
+        orderStatus(id).andExpect(jsonPath("$.status").value("PENDING")).andExpect(jsonPath("$.balance").value(20));
+        payments.confirm(new Confirmation("simulated:" + id, 490, true));
+        payments.confirm(new Confirmation("simulated:" + id, 490, true));
+        orderStatus(id).andExpect(jsonPath("$.status").value("PAID")).andExpect(jsonPath("$.balance").value(70));
+        assertEquals(1L, jdbc.sql("SELECT count(*) FROM lorebook.ai_credit_grants WHERE order_id = :id")
+                .param("id", id).query(Long.class).single());
+    }
+
+    @Test
+    void pagamentoRecusadoOuExpiradoNaoCredita() throws Exception {
+        UUID refused = UUID.randomUUID();
+        submitPurchase(refused, "credits-50", true).andExpect(status().isOk());
+        payments.confirm(new Confirmation("simulated:" + refused, 490, false));
+        orderStatus(refused).andExpect(jsonPath("$.status").value("DECLINED")).andExpect(jsonPath("$.balance").value(20));
+        UUID expired = UUID.randomUUID();
+        submitPurchase(expired, "credits-50", false).andExpect(status().isOk());
+        jdbc.sql("""
+                UPDATE lorebook.credit_orders SET created_at = now() - INTERVAL '16 minutes',
+                    expires_at = now() - INTERVAL '1 minute' WHERE id = :id
+                """).param("id", expired).update();
+        payments.confirm(new Confirmation("simulated:" + expired, 490, true));
+        orderStatus(expired).andExpect(jsonPath("$.status").value("EXPIRED")).andExpect(jsonPath("$.balance").value(20));
+    }
+
+    @Test
+    void administraPacotesERespeitaOLimiteDiarioAoConfirmar() throws Exception {
+        UUID admin = UUID.randomUUID();
+        jdbc.sql("INSERT INTO lorebook.accounts (user_id, role) VALUES (:id, 'ADMIN')").param("id", admin).update();
+        String packages = "/api/admin/credits/packages";
+        mvc.perform(get(packages).header(HttpHeaders.AUTHORIZATION, bearer(alice))).andExpect(status().isForbidden());
+        mvc.perform(get(packages).header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3));
+        mvc.perform(put(packages + "/credits-150").header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"active\":false}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false));
+        submitPurchase(UUID.randomUUID(), "credits-150", false).andExpect(status().isBadRequest());
+        List<UUID> submitted = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            UUID id = UUID.randomUUID();
+            submitPurchase(id, "credits-50", false).andExpect(status().isOk());
+            submitted.add(id);
+        }
+        for (UUID id : submitted) payments.confirm(new Confirmation("simulated:" + id, 490, true));
+        orderStatus(submitted.getLast()).andExpect(jsonPath("$.status").value("DECLINED"))
+                .andExpect(jsonPath("$.balance").value(270));
+        submitPurchase(UUID.randomUUID(), "credits-50", false).andExpect(status().isTooManyRequests());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions submitPurchase(UUID id, String code, boolean simulateDecline)
+            throws Exception {
+        return mvc.perform(post("/api/credits/orders").header(HttpHeaders.AUTHORIZATION, bearer(alice))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                {"orderId":"%s","packageCode":"%s","simulateDecline":%s}
+                """.formatted(id, code, simulateDecline)));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions orderStatus(UUID id) throws Exception {
+        return mvc.perform(get("/api/credits/orders/" + id).header(HttpHeaders.AUTHORIZATION, bearer(alice)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void creditsAndChatStayPrivateAndSettleOnlyOnce() throws Exception {
         UUID admin = UUID.randomUUID();
         jdbc.sql("INSERT INTO lorebook.accounts (user_id, role) VALUES (:id, 'ADMIN')").param("id", admin).update();
@@ -461,6 +553,10 @@ class ProjectsApiTest {
         mvc.perform(put(integration).header(HttpHeaders.AUTHORIZATION, bearer(admin))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(true));
+        jdbc.sql("""
+                INSERT INTO lorebook.ai_chat_requests (id, user_id, project_id, status, model, credits, created_at)
+                VALUES (gen_random_uuid(), :user, :project, 'CHARGED', 'historical', 20, now() - INTERVAL '2 days')
+                """).param("user", alice).param("project", workOf(alice)).update();
         sendChat(chat, UUID.randomUUID(), "Sem saldo", "").andExpect(status().isPaymentRequired());
 
         for (int repeat = 0; repeat < 2; repeat++) {
@@ -555,7 +651,7 @@ class ProjectsApiTest {
         mvc.perform(get(chat).header(HttpHeaders.AUTHORIZATION, bearer(alice)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.turns[0].sources[0].number").value(7));
         sendChat(chat, request, question, "", true).andExpect(status().isOk())
-                .andExpect(jsonPath("$.balance").value(2));
+                .andExpect(jsonPath("$.balance").value(22));
         UUID withoutSearch = UUID.randomUUID();
         sendChat(chat, withoutSearch, question, "", false).andExpect(status().isOk())
                 .andExpect(jsonPath("$.turns[?(@.id == '%s')].sources[*]", withoutSearch).isEmpty());
@@ -567,7 +663,7 @@ class ProjectsApiTest {
         UUID withoutPassage = UUID.randomUUID();
         sendChat(chat, withoutPassage, question, "", true).andExpect(status().isOk())
                 .andExpect(jsonPath("$.turns[?(@.id == '%s')].sources[*]", withoutPassage).isEmpty())
-                .andExpect(jsonPath("$.balance").value(0));
+                .andExpect(jsonPath("$.balance").value(20));
         assertFalse(chatProvider.calls.getLast().getLast().content().contains("Trecho de Capítulo"));
         assertEquals(3, chatProvider.calls.size());
     }
@@ -578,6 +674,7 @@ class ProjectsApiTest {
         jdbc.sql("INSERT INTO lorebook.accounts (user_id, role) VALUES (:id, 'ADMIN')").param("id", admin).update();
         UUID project = workOf(alice);
         String actions = PATH + "/" + project + "/ai/actions";
+        mvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, bearer(alice))).andExpect(status().isOk());
         mvc.perform(put("/api/admin/ai").header(HttpHeaders.AUTHORIZATION, bearer(admin))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}"))
                 .andExpect(status().isOk());
@@ -585,6 +682,10 @@ class ProjectsApiTest {
                 .contentType(MediaType.APPLICATION_JSON).content("""
                 {"id":"%s","credits":2,"reason":"Teste do editor"}
                 """.formatted(UUID.randomUUID()))).andExpect(status().isOk());
+        jdbc.sql("""
+                INSERT INTO lorebook.ai_chat_requests (id, user_id, project_id, status, model, credits, created_at)
+                VALUES (gen_random_uuid(), :user, :project, 'CHARGED', 'historical', 20, now() - INTERVAL '2 days')
+                """).param("user", alice).param("project", project).update();
         chatProvider.responses.add(new Completion("Aqui está o trecho reescrito:\n\nO vento cortava como lâmina.", 40, 12));
         chatProvider.responses.add(new WorkChatProvider.Failure(WorkChatProvider.FailureReason.TIMEOUT));
 
@@ -696,7 +797,7 @@ class ProjectsApiTest {
                 VALUES (:id, :user, :project, 'RESERVED', 'gemini-3.5-flash-lite', 1, now() - INTERVAL '3 minutes')
                 """).param("id", UUID.randomUUID()).param("user", alice).param("project", workOf(alice)).update();
         mvc.perform(get("/api/credits").header(HttpHeaders.AUTHORIZATION, bearer(alice)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.balance").value(1))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.balance").value(21))
                 .andExpect(jsonPath("$.entries[?(@.kind == 'REFUNDED')].kind").value("REFUNDED"));
         assertEquals("TIMEOUT", jdbc.sql("SELECT failure FROM lorebook.ai_chat_requests WHERE user_id = :user")
                 .param("user", alice).query(String.class).single());

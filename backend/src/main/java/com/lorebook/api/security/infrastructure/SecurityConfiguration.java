@@ -47,7 +47,7 @@ class SecurityConfiguration {
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(access -> access
                         .requestMatchers("/api/admin/**").hasAuthority(ROLE_ADMIN)
-                        .requestMatchers("/api/me", "/api/credits", "/api/projects", "/api/projects/**", "/api/sync/**").hasAuthority(ACCOUNT_ACTIVE)
+                        .requestMatchers("/api/me", "/api/credits", "/api/credits/**", "/api/projects", "/api/projects/**", "/api/sync/**").hasAuthority(ACCOUNT_ACTIVE)
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(server -> server.jwt(jwt -> jwt.jwtAuthenticationConverter(
                         token -> accountAuthentication(token, accounts))))
@@ -67,6 +67,7 @@ class SecurityConfiguration {
         source.registerCorsConfiguration("/api/projects/**", cors);
         source.registerCorsConfiguration("/api/me", cors);
         source.registerCorsConfiguration("/api/credits", cors);
+        source.registerCorsConfiguration("/api/credits/**", cors);
         source.registerCorsConfiguration("/api/sync/**", cors);
         source.registerCorsConfiguration("/api/admin/**", cors);
         return source;
