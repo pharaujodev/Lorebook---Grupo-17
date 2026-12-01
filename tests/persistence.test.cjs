@@ -79,7 +79,7 @@ test('migração da v1 preserva texto, título e status existentes', async () =>
     assert.equal(chapter.content, 'Texto do usuário');
     assert.equal(chapter.status, 'Revisão');
     assert.equal(chapter.words, 3);
-    assert.equal((await db.getFirstAsync('PRAGMA user_version')).user_version, 5);
+    assert.equal((await db.getFirstAsync('PRAGMA user_version')).user_version, 8);
   } finally { db.close(); }
 });
 

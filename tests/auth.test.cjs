@@ -124,14 +124,14 @@ test('HF1: migração preserva obras/capítulos e legado é atribuído ao primei
   try {
     await legacyDatabase(db);
     const projects = await db.getAllAsync('SELECT * FROM projects');
-    const chapters = await db.getAllAsync('SELECT * FROM chapters');
+    const chapters = await db.getAllAsync('SELECT id, project_id, number, title, status, words, content, updated_at FROM chapters');
     await initializeDatabase(db); await initializeDatabase(db);
-    assert.deepEqual(await db.getAllAsync('SELECT * FROM chapters'), chapters);
-    assert.deepEqual((await db.getAllAsync('SELECT * FROM projects')).map(({ owner_user_id, ...row }) => row), projects.map((row) => ({ ...row })));
+    assert.deepEqual(await db.getAllAsync('SELECT id, project_id, number, title, status, words, content, updated_at FROM chapters'), chapters);
+    assert.deepEqual((await db.getAllAsync('SELECT * FROM projects')).map(({ owner_user_id, planning, ...row }) => row), projects.map((row) => ({ ...row })));
     assert.equal((await db.getFirstAsync('SELECT owner_user_id FROM projects')).owner_user_id, null);
     const admin = await registerUser(db, valid);
     assert.equal((await db.getFirstAsync('SELECT owner_user_id FROM projects')).owner_user_id, admin.id);
-    assert.equal((await db.getFirstAsync('PRAGMA user_version')).user_version, 5);
+    assert.equal((await db.getFirstAsync('PRAGMA user_version')).user_version, 8);
     assert.deepEqual(await db.getAllAsync('PRAGMA foreign_key_check'), []);
   } finally { db.close(); }
 });
@@ -152,7 +152,7 @@ test('schema 3: preserva contas, hashes, sessão e conteúdo sem apagar tabelas 
     const salt = 'salt-legado', hash = createHash('sha256').update(salt + ':' + valid.password).digest('hex');
     for (const [id, role] of [['u1', 'READER'], ['u2', 'AUTHOR']]) await db.runAsync('INSERT INTO users VALUES (?, ?, ?, ?, ?, ?, ?)', id, id, id + '@example.test', hash, salt, role, '2026-01-01');
     await db.runAsync('INSERT INTO app_session VALUES (1, ?)', 'u2');
-    const chapters = await db.getAllAsync('SELECT * FROM chapters');
+    const chapters = await db.getAllAsync('SELECT id, project_id, number, title, status, words, content, updated_at FROM chapters');
     await initializeDatabase(db); await initializeDatabase(db);
     assert.equal((await authenticateUser(db, { email: 'u1@example.test', password: valid.password })).role, 'ADMIN');
     assert.equal((await restoreSession(db)).id, 'u2');
@@ -160,7 +160,7 @@ test('schema 3: preserva contas, hashes, sessão e conteúdo sem apagar tabelas 
     assert.equal((await db.getFirstAsync('SELECT owner_user_id FROM projects')).owner_user_id, 'u1');
     assert.equal((await db.getFirstAsync('SELECT password_hash FROM users WHERE id = ?', 'u1')).password_hash, hash);
     assert.equal((await db.getFirstAsync('SELECT COUNT(*) AS count FROM users_legacy_v3')).count, 2);
-    assert.deepEqual(await db.getAllAsync('SELECT * FROM chapters'), chapters);
+    assert.deepEqual(await db.getAllAsync('SELECT id, project_id, number, title, status, words, content, updated_at FROM chapters'), chapters);
     assert.deepEqual(await db.getAllAsync('PRAGMA foreign_key_check'), []);
     await assert.rejects(db.runAsync('UPDATE users SET role = ?', 'AUTHOR'));
   } finally { db.close(); }

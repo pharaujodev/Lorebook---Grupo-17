@@ -13,10 +13,10 @@ export interface AuthUser {
 }
 
 export interface LoginInput { email: string; password: string }
-export interface RegisterInput extends LoginInput {
-  name: string;
+export interface PasswordRegistrationInput extends LoginInput {
   confirmPassword: string;
 }
+export interface RegisterInput extends PasswordRegistrationInput { name: string }
 
 export const roleLabels: Record<UserRole, string> = {
   [USER_ROLES.ADMIN]: 'Administrador',

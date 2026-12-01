@@ -187,10 +187,10 @@ test('schema 4 existente recebe status e proprietário sem trocar IDs, sessão o
       INSERT INTO projects VALUES ('p', 'Minha obra', 'Conto', 0, 'original');
       INSERT INTO chapters VALUES ('c', 'p', 1, 'Meu capítulo', 'Revisão', 2, 'Meu conteúdo', 'original');
       PRAGMA user_version = 4;`);
-    const before = await db.getAllAsync('SELECT * FROM chapters');
+    const before = await db.getAllAsync('SELECT id, project_id, number, title, status, words, content, updated_at FROM chapters');
     await initializeDatabase(db); await initializeDatabase(db);
     assert.equal((await db.getFirstAsync('SELECT owner_user_id FROM projects')).owner_user_id, 'a');
-    assert.deepEqual(await db.getAllAsync('SELECT * FROM chapters'), before);
+    assert.deepEqual(await db.getAllAsync('SELECT id, project_id, number, title, status, words, content, updated_at FROM chapters'), before);
     assert.equal((await restoreSession(db)).id, 'u');
     assert.equal((await restoreSession(db)).status, 'ACTIVE');
     assert.equal((await db.getFirstAsync('SELECT password_hash FROM users WHERE id = ?', 'a')).password_hash, 'hash');

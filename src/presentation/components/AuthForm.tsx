@@ -7,10 +7,11 @@ type FormProps = {
   description: string;
   error: string;
   success?: string;
+  note?: string | null;
   children: React.ReactNode;
 };
 
-export function AuthForm({ title, description, error, success, children }: FormProps) {
+export function AuthForm({ title, description, error, success, note = 'Conta local neste dispositivo. Sem sincronização com a nuvem.', children }: FormProps) {
   return <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.root}>
       <View style={styles.card}>
@@ -20,7 +21,7 @@ export function AuthForm({ title, description, error, success, children }: FormP
         {success ? <Text style={styles.success} accessibilityLiveRegion="polite">{success}</Text> : null}
         {error ? <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text> : null}
         {children}
-        <Text style={styles.localNote}>Conta local neste dispositivo. Sem sincronização com a nuvem.</Text>
+        {note ? <Text style={styles.localNote}>{note}</Text> : null}
       </View>
     </ScrollView>
   </KeyboardAvoidingView>;

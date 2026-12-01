@@ -8,7 +8,7 @@ import { AuthButton } from '../components/AuthForm';
 import { useAuth } from '../../application/contexts/AuthContext';
 import { canAccessAdminPanel } from '../../domain/permissions/permissions';
 
-export function SettingsScreen({ onOpenAdmin }: { onOpenAdmin: () => void }) {
+export function SettingsScreen({ onOpenAdmin, onOpenSync }: { onOpenAdmin: () => void; onOpenSync?: () => void }) {
   const { user } = useAuth();
   const [preview, setPreview] = useState<'loading' | 'empty' | 'error' | 'success'>('empty');
   const examples = {
@@ -20,12 +20,17 @@ export function SettingsScreen({ onOpenAdmin }: { onOpenAdmin: () => void }) {
   return (
     <ScrollView contentContainerStyle={styles.root}>
       <AccountCard />
+      {onOpenSync ? <View style={styles.card}>
+        <Text accessibilityRole="header" style={styles.title}>Sincronização</Text>
+        <Text style={styles.text}>Escolha quais obras vincular à conta online.</Text>
+        <AuthButton label="Gerenciar sincronização" onPress={onOpenSync} />
+      </View> : null}
       {canAccessAdminPanel(user) ? <View style={styles.card}>
         <Text style={styles.title}>Administração</Text>
         <Text style={styles.text}>Consulte usuários e verifique o banco local.</Text>
         <AuthButton label="Painel administrativo" onPress={onOpenAdmin} />
       </View> : null}
-      <View style={styles.card}><Text accessibilityRole="header" style={styles.title}>Aplicativo</Text><Text style={styles.text}>LoreBook · versão {appConfig.expo.version}</Text><Text style={styles.text}>Biblioteca pessoal de histórias e manuscritos. Obras e capítulos salvos neste dispositivo. Notas temporárias; fichas e Bíblia demonstrativas.</Text></View>
+      <View style={styles.card}><Text accessibilityRole="header" style={styles.title}>Aplicativo</Text><Text style={styles.text}>LoreBook · versão {appConfig.expo.version}</Text><Text style={styles.text}>Obras, capítulos e planejamento salvos neste dispositivo.</Text></View>
       <View style={styles.card}>
         <Text style={styles.title}>Prévia dos estados</Text>
         <Text style={styles.text}>Demonstração visual do protótipo. Os exemplos abaixo não alteram suas obras.</Text>

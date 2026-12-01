@@ -21,7 +21,12 @@ export const theme = {
     danger: '#943F32',
     onPrimary: '#F0E8ED',
     scrim: 'rgba(25, 19, 25, 0.55)',
-    white: '#FFFFFF'
+    white: '#FFFFFF',
+    navigation: '#28232E',
+    navigationBorder: '#524451',
+    onNavigation: '#FFF6ED',
+    onNavigationMuted: '#D7C8D1',
+    copper: '#E6B98B',
   },
   radius: {
     sm: 6,
@@ -30,7 +35,7 @@ export const theme = {
   },
   spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 },
   typography: { caption: 12, body: 16, label: 14, heading: 28, display: 38, reading: 18, lineHeight: 26 },
-  layout: { page: 20, maxWidth: 760, formWidth: 480, buttonHeight: 48, borderWidth: 1 },
+  layout: { page: 20, maxWidth: 760, workspaceWidth: 1180, formWidth: 480, buttonHeight: 48, borderWidth: 1 },
   // Presença editorial por bordas e espaço, sem sombras pesadas.
   elevation: { flat: 0, raised: 2 }
 };

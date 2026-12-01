@@ -1,19 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { SQLiteDatabase } from 'expo-sqlite';
-import { useAuth } from '../../application/contexts/AuthContext';
+import type { AuthUser } from '../../domain/auth/authTypes';
 import { roleLabels, statusLabels, USER_STATUSES, UserStatus } from '../../domain/auth/authTypes';
 import { canChangeUserStatus, canViewUsers, PermissionError, ADMIN_ONLY_MESSAGE } from '../../domain/permissions/permissions';
-import type { AdminUserDetail } from '../../domain/types/admin';
-import { getUserDetail, updateUserStatus } from '../../data/repositories/adminRepository';
+import type { AdminStore, AdminUserDetail } from '../../domain/types/admin';
 import { FeedbackState } from '../components/FeedbackState';
 import { AuthButton } from '../components/AuthForm';
 import { useFeedback } from '../../application/contexts/FeedbackContext';
+import type { AiAdminApi } from '../../domain/ai/workChat';
+import { AccountCreditsCard } from '../components/AiAdminCards';
 import { theme } from '../../theme';
 
-type Props = { db: SQLiteDatabase; userId: string; onBack: () => void };
-export function AdminUserDetailScreen({ db, userId, onBack }: Props) {
-  const { user } = useAuth();
+type Props = { store: AdminStore; user: AuthUser; online?: boolean; chatApi?: AiAdminApi; userId: string; onBack: () => void };
+export function AdminUserDetailScreen({ store, user, online = false, chatApi, userId, onBack }: Props) {
   const [detail, setDetail] = useState<AdminUserDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -25,19 +24,19 @@ export function AdminUserDetailScreen({ db, userId, onBack }: Props) {
     const request = ++requestId.current;
     setLoading(true); setError(''); setDetail(null);
     try {
-      const result = await getUserDetail(db, user, userId);
+      const result = await store.getUserDetail(userId);
       if (request === requestId.current) setDetail(result);
     } catch (failure) {
       if (request === requestId.current) setError(failure instanceof PermissionError ? failure.message : 'Não foi possível carregar o usuário e suas obras.');
     } finally { if (request === requestId.current) setLoading(false); }
-  }, [db, user, userId]);
+  }, [store, user, userId]);
   useEffect(() => { void load(); return () => { requestId.current++; }; }, [load]);
 
   const changeStatus = async (next: UserStatus) => {
     if (busy.current) return;
     busy.current = true; setSaving(true); setError('');
     try {
-      await updateUserStatus(db, user, userId, next);
+      await store.updateUserStatus(userId, next);
       setDetail((current) => current ? { ...current, user: { ...current.user, status: next } } : null);
       notify(next === USER_STATUSES.ACTIVE ? 'Conta ativada.' : 'Conta desativada. O acesso foi revogado.');
     } catch (failure) { setError(failure instanceof PermissionError ? failure.message : 'Não foi possível atualizar a conta. Tente novamente.'); }
@@ -48,7 +47,7 @@ export function AdminUserDetailScreen({ db, userId, onBack }: Props) {
   const nextStatus = detail?.user.status === USER_STATUSES.ACTIVE ? USER_STATUSES.DISABLED : USER_STATUSES.ACTIVE;
   const canChange = !!detail && canChangeUserStatus(user, detail.user);
   return <ScrollView contentContainerStyle={styles.content}>
-    {loading ? <FeedbackState kind="loading" title="Carregando usuário e obras" message="Consultando os dados deste dispositivo." /> : null}
+    {loading ? <FeedbackState kind="loading" title="Carregando usuário e obras" message={online ? "Consultando os dados da conta online." : "Consultando os dados deste dispositivo."} /> : null}
     {error ? <FeedbackState kind="error" title="Não foi possível concluir" message={error} actionLabel={!detail ? 'Tentar novamente' : undefined} onAction={!detail ? load : undefined} /> : null}
     {detail ? <>
       <View style={styles.card}>
@@ -57,8 +56,9 @@ export function AdminUserDetailScreen({ db, userId, onBack }: Props) {
         <Text style={styles.text}>Perfil: {roleLabels[detail.user.role]}</Text>
         <Text style={styles.text}>Status: {statusLabels[detail.user.status]}</Text>
         <Text style={styles.text}>Quantidade de obras: {detail.user.projectCount}</Text>
-        {canChange ? <AuthButton label={saving ? 'Salvando...' : nextStatus === USER_STATUSES.ACTIVE ? 'Ativar conta' : 'Desativar conta'} disabled={saving} busy={saving} onPress={() => { if (nextStatus === USER_STATUSES.DISABLED) confirm({ title: 'Desativar esta conta?', message: detail.user.name + ' não poderá entrar. As obras e capítulos serão preservados.', confirmLabel: 'Desativar conta', danger: true, errorMessage: 'Não foi possível desativar. Tente novamente.', onConfirm: async () => { await updateUserStatus(db, user, userId, nextStatus); notify('Conta desativada.'); await load(); } }); else void changeStatus(nextStatus); }} /> : <Text style={styles.text}>Contas administrativas são preservadas neste protótipo.</Text>}
+        {canChange ? <AuthButton label={saving ? 'Salvando...' : nextStatus === USER_STATUSES.ACTIVE ? 'Ativar conta' : 'Desativar conta'} disabled={saving} busy={saving} onPress={() => { if (nextStatus === USER_STATUSES.DISABLED) confirm({ title: 'Desativar esta conta?', message: detail.user.name + ' não poderá entrar. As obras e capítulos serão preservados.', confirmLabel: 'Desativar conta', danger: true, errorMessage: 'Não foi possível desativar. Tente novamente.', onConfirm: async () => { await store.updateUserStatus(userId, nextStatus); notify('Conta desativada.'); await load(); } }); else void changeStatus(nextStatus); }} /> : <Text style={styles.text}>Contas administrativas são preservadas neste protótipo.</Text>}
       </View>
+      {chatApi ? <AccountCreditsCard key={userId} api={chatApi} userId={userId} /> : null}
       <Text accessibilityRole="header" style={styles.title}>Obras do usuário</Text>
       <Text style={styles.text}>Metadados administrativos, sem acesso ao conteúdo do manuscrito.</Text>
       {detail.projects.length === 0 ? <FeedbackState kind="empty" title="Nenhuma obra" message="Este usuário ainda não possui obras." /> : detail.projects.map((project) => <View key={project.id} style={styles.card}>

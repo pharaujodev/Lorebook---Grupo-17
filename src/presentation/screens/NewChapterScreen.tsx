@@ -4,14 +4,13 @@ import { AppButton, AppField } from '../components/FormControls';
 import { FeedbackState } from '../components/FeedbackState';
 import { TITLE_MAX_LENGTH, validateTitle } from '../../domain/validation/contentValidation';
 import { theme } from '../../theme';
-import { useAuth } from '../../application/contexts/AuthContext';
+import type { AuthUser } from '../../domain/auth/authTypes';
 import { canCreateChapter, SIGN_IN_REQUIRED_MESSAGE } from '../../domain/permissions/permissions';
 
-type Props = { nextNumber: number; onCancel: () => void; onCreate: (title: string) => void; creating?: boolean; errorMessage?: string; onDirtyChange: (dirty: boolean) => void };
-export function NewChapterScreen({ nextNumber, onCancel, onCreate, creating, errorMessage, onDirtyChange }: Props) {
+type Props = { user: AuthUser; nextNumber: number; onCancel: () => void; onCreate: (title: string) => void; creating?: boolean; errorMessage?: string; onDirtyChange: (dirty: boolean) => void };
+export function NewChapterScreen({ user, nextNumber, onCancel, onCreate, creating, errorMessage, onDirtyChange }: Props) {
   const [title, setTitle] = useState('');
   const [validation, setValidation] = useState('');
-  const { user } = useAuth();
   useEffect(() => onDirtyChange(title.length > 0), [title, onDirtyChange]);
   if (!canCreateChapter(user)) return <FeedbackState kind="error" title="Acesso indisponível" message={SIGN_IN_REQUIRED_MESSAGE} actionLabel="Voltar" onAction={onCancel} />;
   const submit = () => { if (creating) return; const error = validateTitle(title); setValidation(error ?? ''); if (!error) onCreate(title); };

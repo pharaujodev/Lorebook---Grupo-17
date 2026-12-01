@@ -1,18 +1,19 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { SQLiteDatabase } from 'expo-sqlite';
-import { useAuth } from '../../application/contexts/AuthContext';
+import type { AuthUser } from '../../domain/auth/authTypes';
 import { roleLabels, statusLabels } from '../../domain/auth/authTypes';
-import type { AdminUser } from '../../domain/types/admin';
-import { listUsers } from '../../data/repositories/adminRepository';
+import type { AdminStore, AdminUser } from '../../domain/types/admin';
 import { canViewUsers, PermissionError, ADMIN_ONLY_MESSAGE } from '../../domain/permissions/permissions';
 import { DatabaseDiagnosticsCard } from '../components/DatabaseDiagnosticsCard';
 import { FeedbackState } from '../components/FeedbackState';
 import { AuthButton } from '../components/AuthForm';
+import type { AiAdminApi } from '../../domain/ai/workChat';
+import { AiIntegrationCard } from '../components/AiIntegrationCard';
 import { theme } from '../../theme';
 
-export function AdminScreen({ db, onBack, onOpenUser }: { db: SQLiteDatabase; onBack: () => void; onOpenUser: (id: string) => void }) {
-  const { user } = useAuth();
+type Props = { store: AdminStore; user: AuthUser; online?: boolean; chatApi?: AiAdminApi; onBack: () => void; onOpenUser: (id: string) => void };
+
+export function AdminScreen({ store, user, online = false, chatApi, onBack, onOpenUser }: Props) {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -22,17 +23,17 @@ export function AdminScreen({ db, onBack, onOpenUser }: { db: SQLiteDatabase; on
     if (!canViewUsers(user)) { setUsers([]); setError(ADMIN_ONLY_MESSAGE); setLoading(false); return; }
     setLoading(true); setError('');
     try {
-      const result = await listUsers(db, user);
+      const result = await store.listUsers();
       if (request === requestId.current) setUsers(result);
     } catch (failure) {
       if (request === requestId.current) {
         setUsers([]);
-        setError(failure instanceof PermissionError ? failure.message : 'Não foi possível carregar os usuários do banco local. Tente novamente.');
+        setError(failure instanceof PermissionError ? failure.message : 'Não foi possível carregar os usuários. Tente novamente.');
       }
     } finally {
       if (request === requestId.current) setLoading(false);
     }
-  }, [db, user]);
+  }, [store, user]);
 
   useEffect(() => {
     void loadUsers();
@@ -44,11 +45,12 @@ export function AdminScreen({ db, onBack, onOpenUser }: { db: SQLiteDatabase; on
   </ScrollView>;
 
   return <ScrollView contentContainerStyle={styles.content}>
+    {chatApi ? <AiIntegrationCard api={chatApi} /> : null}
     <Text style={styles.title} accessibilityRole="header">Usuários cadastrados</Text>
-    <Text style={styles.help}>Consulta das contas deste dispositivo. Todos os perfis podem escrever; apenas Administrador acessa esta área.</Text>
-    {loading ? <FeedbackState kind="loading" title="Carregando usuários" message="Consultando as contas salvas neste dispositivo." />
+    <Text style={styles.help}>{online ? 'Consulta das contas que já acessaram o LoreBook online.' : 'Consulta das contas deste dispositivo. Todos os perfis podem escrever; apenas Administrador acessa esta área.'}</Text>
+    {loading ? <FeedbackState kind="loading" title="Carregando usuários" message={online ? "Consultando as contas online." : "Consultando as contas salvas neste dispositivo."} />
       : error ? <FeedbackState kind="error" title="Não foi possível abrir a lista" message={error} actionLabel="Tentar novamente" onAction={loadUsers} />
-      : users.length === 0 ? <FeedbackState kind="empty" title="Nenhum usuário cadastrado" message="As contas locais aparecerão aqui após o cadastro." />
+      : users.length === 0 ? <FeedbackState kind="empty" title="Nenhum usuário cadastrado" message={online ? "As contas aparecem após o primeiro acesso ao LoreBook online." : "As contas locais aparecerão aqui após o cadastro."} />
       : users.map((account) => <View key={account.id} style={styles.card}>
         <Text style={styles.name}>{account.name}</Text>
         <Text style={styles.text}>{account.email}</Text>
@@ -60,7 +62,7 @@ export function AdminScreen({ db, onBack, onOpenUser }: { db: SQLiteDatabase; on
         }} />
       </View>)}
     {!loading && !error ? <AuthButton label="Atualizar usuários" secondary onPress={loadUsers} /> : null}
-    <View style={styles.diagnostics}><DatabaseDiagnosticsCard db={db} /></View>
+    <View style={styles.diagnostics}><DatabaseDiagnosticsCard store={store} user={user} online={online} /></View>
   </ScrollView>;
 }
 

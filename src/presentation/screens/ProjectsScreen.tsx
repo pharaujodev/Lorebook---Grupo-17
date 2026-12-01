@@ -1,65 +1,178 @@
-import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { FeedbackState } from '../components/FeedbackState';
-import { AppButton } from '../components/FormControls';
+import { AppButton, AppField } from '../components/FormControls';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { theme } from '../../theme';
-import { Project } from '../../domain/types/content';
-import { useAuth } from '../../application/contexts/AuthContext';
+import type { Project } from '../../domain/types/content';
+import type { AuthUser } from '../../domain/auth/authTypes';
 import { canWriteContent } from '../../domain/permissions/permissions';
+import { filterByTitle } from '../../domain/search/titleSearch';
 
-type Props = { projects: Project[]; loading: boolean; errorMessage?: string; onRetry: () => void; onOpenProject: (id: string) => void; onSettings: () => void; onCreateProject: () => void };
-export function ProjectsScreen({ projects, loading, errorMessage, onRetry, onOpenProject, onSettings, onCreateProject }: Props) {
-  const { user } = useAuth();
-  return <ScrollView contentContainerStyle={styles.content}>
-    <View style={styles.masthead}>
-      <View style={styles.brandBlock}><Text style={styles.brand}>LoreBook</Text><Text style={styles.eyebrow}>BIBLIOTECA PESSOAL</Text></View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Abrir conta e configurações" onPress={onSettings} style={styles.account}><Text style={styles.accountText}>Conta</Text></Pressable>
-    </View>
-    <View style={styles.intro}>
-      <Text style={styles.greeting}>Olá, {user?.name.split(' ')[0]}.</Text>
-      <Text accessibilityRole="header" style={styles.title}>Suas histórias, em um só lugar.</Text>
-      <Text style={styles.subtitle}>Um espaço para o que você ainda vai escrever.</Text>
-      {canWriteContent(user) ? <AppButton label="＋ Nova obra" onPress={onCreateProject} /> : null}
-    </View>
-    <View style={styles.section}><Text accessibilityRole="header" style={styles.sectionTitle}>Minhas obras</Text><Text style={styles.count}>{loading ? '…' : projects.length + ' no acervo'}</Text></View>
-    {loading ? <FeedbackState kind="loading" title="Abrindo sua biblioteca" message="Buscando as obras salvas nesta conta." />
-      : errorMessage ? <FeedbackState kind="error" title="Não foi possível carregar" message={errorMessage} actionLabel="Tentar novamente" onAction={onRetry} />
-      : !projects.length ? <FeedbackState kind="empty" title="A primeira história é sua." message="Sua biblioteca começa com uma ideia. Crie uma obra e dê a ela a primeira página." actionLabel="Criar minha primeira obra" onAction={onCreateProject} />
-      : projects.map((project, index) => <Pressable key={project.id} accessibilityRole="button" accessibilityLabel={'Abrir obra ' + project.title + ', ' + project.chapters + ' capítulos'}
-          onPress={() => onOpenProject(project.id)} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-          <View style={[styles.spine, index % 2 !== 0 && styles.alternateSpine]} />
-          <View style={styles.cardBody}>
-            <Text style={styles.catalog}>MANUSCRITO / {String(index + 1).padStart(2, '0')}</Text>
-            <Text style={styles.cardTitle}>{project.title}</Text>
-            <Text style={styles.genre}>{project.genre || 'Gênero ainda não definido'}</Text>
-            <View style={styles.metaRow}><Text style={styles.meta}>{project.chapters} capítulos</Text><Text style={styles.meta}>{project.progress}% concluído</Text></View>
-            <View style={styles.track} accessible={false}><View style={[styles.progress, { width: `${project.progress}%` }]} /></View>
-            <Text style={styles.updated}>Atualizada em {formatDate(project.updatedAt)}</Text>
-          </View>
-          <Text accessible={false} style={styles.arrow}>↗</Text>
-        </Pressable>)}
-    <Text style={styles.footer}>SEU ACERVO · SALVO NESTE DISPOSITIVO</Text>
-  </ScrollView>;
+type Props = {
+  user: AuthUser;
+  online?: boolean;
+  unified?: boolean;
+  projects: Project[];
+  loading: boolean;
+  opening: boolean;
+  errorMessage?: string;
+  recentProject?: Project;
+  onResume: () => void;
+  onRetry: () => void;
+  onOpenProject: (id: string) => void;
+  onSettings: () => void;
+  onCreateProject: () => void;
+};
+
+function ProjectCard({ project, wide, muted, onPress }: {
+  project: Project;
+  wide: boolean;
+  muted: boolean;
+  onPress: () => void;
+}) {
+  const chapters = `${project.chapters} ${project.chapters === 1 ? 'capítulo' : 'capítulos'}`;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Abrir obra ${project.title}, ${chapters}`}
+      accessibilityHint={`${project.progress}% dos capítulos concluídos`}
+      onPress={onPress} style={({ pressed }) => [styles.card, wide && styles.wideCard, pressed && styles.cardPressed]}>
+      <View accessible={false} style={[styles.book, muted && styles.bookMuted, wide && styles.bookWide]}>
+        <View style={styles.bookBinding} />
+        <View style={styles.bookLine} />
+        <View style={[styles.bookLine, styles.bookShortLine]} />
+      </View>
+      <View style={styles.cardBody}>
+        <Text numberOfLines={2} style={styles.cardTitle}>{project.title}</Text>
+        <Text numberOfLines={1} style={styles.meta}>{[project.genre, chapters].filter(Boolean).join(' · ')}</Text>
+        <View style={styles.progressRow}>
+          <View style={styles.track} accessible={false}><View style={[styles.fill, { width: `${project.progress}%` }]} /></View>
+          <Text style={styles.progressLabel}>{project.progress}%</Text>
+        </View>
+      </View>
+      {!wide ? <Text accessible={false} style={styles.arrow}>›</Text> : null}
+    </Pressable>
+  );
 }
-function formatDate(value: string) { const date = new Date(value); return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('pt-BR'); }
+
+export function ProjectsScreen({
+  user, online = false, unified = false, projects, loading, opening, errorMessage, recentProject, onResume, onRetry, onOpenProject, onSettings, onCreateProject,
+}: Props) {
+  const [search, setSearch] = useState('');
+  const { width } = useWindowDimensions();
+  const wide = width >= 820;
+  const threeColumns = width >= 1160;
+  const visible = filterByTitle(projects, search);
+  const canCreate = canWriteContent(user);
+  const count = visible.length < projects.length
+    ? `${visible.length} de ${projects.length} obras`
+    : `${projects.length} ${projects.length === 1 ? 'obra' : 'obras'}`;
+
+  return (
+    <>
+      <ScreenHeader title="LoreBook" subtitle={unified ? 'Biblioteca pessoal' : online ? 'Biblioteca online' : 'Biblioteca neste dispositivo'}
+        rightLabel="Conta" rightAccessibilityLabel="Abrir conta e configurações" onRightPress={onSettings} />
+      <ScrollView contentContainerStyle={[styles.content, wide && styles.contentWide]} keyboardShouldPersistTaps="handled">
+        {!errorMessage && recentProject ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Continuar escrevendo"
+            accessibilityHint={`Abre o último capítulo de ${recentProject.title} neste dispositivo`}
+            accessibilityState={{ disabled: opening }} disabled={opening} onPress={onResume}
+            style={({ pressed }) => [styles.resume, wide && styles.resumeWide, pressed && styles.resumePressed]}>
+            <View style={styles.resumeDetails}>
+              <Text style={styles.resumeLabel}>Último capítulo aberto</Text>
+              <Text style={styles.resumeTitle} numberOfLines={2}>{recentProject.title}</Text>
+            </View>
+            <View style={styles.resumeAction}>
+              <Text style={styles.resumeActionText}>{opening ? 'Abrindo…' : 'Continuar escrevendo'}</Text>
+              <Text accessible={false} style={styles.resumeArrow}>›</Text>
+            </View>
+          </Pressable>
+        ) : null}
+
+        <View style={styles.section}>
+          <View style={styles.heading}>
+            <Text accessibilityRole="header" style={styles.headingTitle}>{online && !unified ? 'Minhas obras online' : 'Minhas obras'}</Text>
+            {!loading && !errorMessage ? <Text style={styles.meta}>{count}</Text> : null}
+          </View>
+          {canCreate ? <AppButton label="＋ Nova obra" onPress={onCreateProject} style={styles.newProject} /> : null}
+        </View>
+
+        {loading ? <FeedbackState kind="loading" title="Abrindo sua biblioteca" message="Consultando as obras da conta." />
+          : errorMessage ? <FeedbackState kind="error" title="Não foi possível carregar" message={errorMessage} actionLabel="Tentar novamente" onAction={onRetry} />
+          : projects.length === 0 ? <FeedbackState kind="empty" title="Nenhuma obra na biblioteca" message="Crie sua primeira obra para começar a escrever." />
+          : (
+            <>
+              <AppField label="Buscar obras por título" placeholder="Buscar obras por título" value={search} onChangeText={setSearch}
+                autoCapitalize="none" autoCorrect={false} returnKeyType="search" hideLabel containerStyle={styles.search} />
+              {visible.length === 0 ? (
+                <FeedbackState kind="empty" compact title="Nenhuma obra encontrada" message="Tente outro título ou limpe a busca."
+                  actionLabel="Limpar busca" onAction={() => setSearch('')} />
+              ) : (
+                <View style={[styles.grid, wide && styles.gridWide]}>
+                  {visible.map((project) => (
+                    <View key={project.id} style={[wide && (threeColumns ? styles.third : styles.half)]}>
+                      <ProjectCard project={project} wide={wide} muted={project.id.charCodeAt(0) % 2 === 0}
+                        onPress={() => onOpenProject(project.id)} />
+                    </View>
+                  ))}
+                </View>
+              )}
+            </>
+          )}
+      </ScrollView>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: { padding: theme.layout.page, paddingBottom: theme.spacing.xxl, width: '100%', maxWidth: theme.layout.maxWidth, alignSelf: 'center' },
-  masthead: { flexDirection: 'row', alignItems: 'center', paddingBottom: theme.spacing.xl, borderBottomWidth: 1, borderColor: theme.colors.border },
-  brandBlock: { flex: 1 }, brand: { color: theme.colors.primary, fontFamily: theme.font.editorial, fontSize: 32, letterSpacing: -1 },
-  eyebrow: { fontSize: 10, letterSpacing: 1.5, color: theme.colors.textMuted, marginTop: theme.spacing.xs },
-  account: { minHeight: theme.layout.buttonHeight, paddingHorizontal: theme.spacing.lg, justifyContent: 'center', borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.colors.border },
-  accountText: { color: theme.colors.primary, fontWeight: '600' },
-  intro: { paddingVertical: theme.spacing.xl }, greeting: { color: theme.colors.accent, fontSize: theme.typography.label },
-  title: { fontFamily: theme.font.editorial, fontSize: theme.typography.display, lineHeight: 44, letterSpacing: -0.8, color: theme.colors.text, marginTop: theme.spacing.md },
-  subtitle: { fontSize: theme.typography.body, color: theme.colors.textMuted, lineHeight: 24, marginVertical: theme.spacing.md },
-  section: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm, justifyContent: 'space-between', alignItems: 'center', marginBottom: theme.spacing.lg },
-  sectionTitle: { fontSize: 20, fontFamily: theme.font.editorial, color: theme.colors.text }, count: { color: theme.colors.textMuted, fontSize: theme.typography.caption },
-  card: { flexDirection: 'row', backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, overflow: 'hidden', marginBottom: theme.spacing.lg },
-  spine: { width: 8, backgroundColor: theme.colors.primary }, alternateSpine: { backgroundColor: theme.colors.accent },
-  cardBody: { flex: 1, padding: theme.spacing.lg }, catalog: { color: theme.colors.accent, fontSize: 10, letterSpacing: 1.2, marginBottom: theme.spacing.md },
-  cardTitle: { fontFamily: theme.font.editorial, fontSize: 25, lineHeight: 31, color: theme.colors.text }, genre: { fontSize: theme.typography.label, color: theme.colors.textMuted, marginTop: theme.spacing.sm },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm, justifyContent: 'space-between', marginTop: theme.spacing.xl }, meta: { fontSize: theme.typography.caption, color: theme.colors.textMuted },
-  track: { height: 4, borderRadius: 2, backgroundColor: theme.colors.surfaceMuted, marginTop: theme.spacing.sm, overflow: 'hidden' }, progress: { height: '100%', backgroundColor: theme.colors.primary },
-  updated: { color: theme.colors.textMuted, fontSize: theme.typography.caption, marginTop: theme.spacing.md }, arrow: { color: theme.colors.accent, fontSize: 24, paddingTop: theme.spacing.lg, paddingRight: theme.spacing.md },
-  pressed: { backgroundColor: theme.colors.primarySoft }, footer: { textAlign: 'center', color: theme.colors.textMuted, fontSize: 10, letterSpacing: 1, marginTop: theme.spacing.xl }
+  content: { padding: 16, paddingBottom: 32, width: '100%', maxWidth: theme.layout.workspaceWidth, alignSelf: 'center' },
+  contentWide: { paddingHorizontal: 24, paddingTop: 28 },
+  resume: {
+    borderRadius: 14, backgroundColor: theme.colors.navigation, borderLeftWidth: 3, borderLeftColor: theme.colors.copper,
+    padding: 15, marginBottom: 22, gap: 10, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center',
+  },
+  resumeWide: { paddingVertical: 21, paddingHorizontal: 24, marginBottom: 27 },
+  resumePressed: { backgroundColor: theme.colors.navigationBorder },
+  resumeDetails: { flexGrow: 1, flexBasis: 130, minWidth: 0 },
+  resumeLabel: { fontSize: 12, color: theme.colors.copper, fontWeight: '600' },
+  resumeTitle: { fontSize: 23, lineHeight: 28, color: theme.colors.onNavigation, fontFamily: theme.font.editorial, marginTop: 3 },
+  resumeAction: {
+    minHeight: theme.layout.buttonHeight, borderRadius: 8, paddingHorizontal: 11, flexDirection: 'row',
+    gap: 7, alignItems: 'center', backgroundColor: theme.colors.copper, justifyContent: 'center',
+  },
+  resumeActionText: { fontSize: 13, fontWeight: '700', color: theme.colors.navigation },
+  resumeArrow: { fontSize: 22, color: theme.colors.navigation },
+
+  section: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 9, justifyContent: 'space-between' },
+  heading: { flex: 1, minWidth: 138 },
+  headingTitle: { fontFamily: theme.font.editorial, fontSize: 28, lineHeight: 33, color: theme.colors.text },
+  newProject: { marginTop: 0, flexShrink: 0, paddingHorizontal: 13 },
+  search: { marginTop: 13, marginBottom: 12, maxWidth: 460 },
+  meta: { color: theme.colors.textMuted, fontSize: 13, lineHeight: 18, marginTop: 3 },
+
+  grid: { gap: 9 },
+  gridWide: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
+  third: { width: '32%' },
+  half: { width: '48.5%' },
+  card: {
+    minHeight: 86, flexDirection: 'row', alignItems: 'center', gap: 11, padding: 11,
+    borderRadius: 11, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface,
+  },
+  wideCard: { minHeight: 124, padding: 16, gap: 15 },
+  cardPressed: { backgroundColor: theme.colors.primarySoft },
+  book: {
+    width: 39, height: 55, borderRadius: 4, backgroundColor: theme.colors.primary, paddingLeft: 10,
+    paddingTop: 17, justifyContent: 'flex-start', gap: 5, overflow: 'hidden',
+  },
+  bookMuted: { backgroundColor: '#5C4238' },
+  bookWide: { width: 53, height: 75, paddingTop: 21, paddingLeft: 13 },
+  bookBinding: { position: 'absolute', top: 0, bottom: 0, left: 4, width: 1, backgroundColor: theme.colors.gold },
+  bookLine: { width: '66%', height: 1, backgroundColor: theme.colors.copper },
+  bookShortLine: { width: '44%' },
+  cardBody: { flex: 1, minWidth: 0 },
+  cardTitle: { color: theme.colors.text, fontFamily: theme.font.editorial, fontSize: 20, lineHeight: 24 },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 7 },
+  track: { flex: 1, height: 3, borderRadius: 3, backgroundColor: theme.colors.surfaceMuted, overflow: 'hidden' },
+  fill: { backgroundColor: theme.colors.primary, height: '100%' },
+  progressLabel: { fontSize: 12, color: theme.colors.textMuted, fontVariant: ['tabular-nums'] },
+  arrow: { fontSize: 24, color: theme.colors.accent },
 });
