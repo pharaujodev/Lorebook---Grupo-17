@@ -497,7 +497,7 @@ class ProjectsApiTest {
         assertEquals("Pergunta privada\n\nContexto anexado pelo autor\n---\nTrecho escolhido manualmente\n---",
                 chatProvider.calls.getFirst().getLast().content());
         assertEquals(List.of("Pergunta privada", "Sugestão privada", "Continue a conversa"),
-                chatProvider.calls.getLast().subList(1, 4).stream().map(Message::content).toList());
+                chatProvider.calls.getLast().subList(2, 5).stream().map(Message::content).toList());
 
         mvc.perform(get(credits).header(HttpHeaders.AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.balance").value(0))
@@ -532,6 +532,7 @@ class ProjectsApiTest {
         insertSearchChapter(workOf(bruna), 8, "Obra alheia", "Álvaro morreu guardando o segredo alheio.");
         chatProvider.responses.add(new Completion("No capítulo 7, As cinzas do porto.", 69, 12));
         chatProvider.responses.add(new Completion("Preciso de um trecho para confirmar.", 20, 12));
+        chatProvider.responses.add(new Completion("Não encontrei essa morte nos capítulos.", 20, 12));
 
         String question = "Em qual capítulo Alvaro morreu?";
         UUID request = UUID.randomUUID();
@@ -546,7 +547,9 @@ class ProjectsApiTest {
         assertFalse(sent.contains("Segredo de abertura"));
         assertFalse(sent.contains("Alvorecer"));
         assertFalse(sent.contains("segredo alheio"));
-        assertEquals(2, messages.size());
+        assertEquals(3, messages.size());
+        assertTrue(messages.get(1).content().startsWith("FICHA DA OBRA"));
+        assertFalse(messages.get(1).content().contains("Obra alheia"));
         assertTrue(sent.length() < 1200);
 
         mvc.perform(get(chat).header(HttpHeaders.AUTHORIZATION, bearer(alice)))
@@ -560,11 +563,13 @@ class ProjectsApiTest {
 
         jdbc.sql("UPDATE lorebook.chapters SET content = 'Álvaro voltou para casa.' WHERE project_id = :project AND number = 7")
                 .param("project", project).update();
-        sendChat(chat, UUID.randomUUID(), question, "", true).andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.code").value("NO_CONTEXT"));
-        mvc.perform(get(chat).header(HttpHeaders.AUTHORIZATION, bearer(alice)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.balance").value(1));
-        assertEquals(2, chatProvider.calls.size());
+        // Sem trecho correspondente, a conversa segue sem recusa e sem fontes.
+        UUID withoutPassage = UUID.randomUUID();
+        sendChat(chat, withoutPassage, question, "", true).andExpect(status().isOk())
+                .andExpect(jsonPath("$.turns[?(@.id == '%s')].sources[*]", withoutPassage).isEmpty())
+                .andExpect(jsonPath("$.balance").value(0));
+        assertFalse(chatProvider.calls.getLast().getLast().content().contains("Trecho de Capítulo"));
+        assertEquals(3, chatProvider.calls.size());
     }
 
     private void insertSearchChapter(UUID project, int number, String title, String content) {
