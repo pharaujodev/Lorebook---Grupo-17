@@ -1,217 +1,181 @@
-# LoreBook — Protótipo Mobile
+# LoreBook
 
-O LoreBook é um protótipo de aplicativo mobile para escrever e organizar histórias. Ele reúne capítulos, personagens, informações sobre o universo da obra e notas de planejamento em um só lugar.
+LoreBook é um protótipo acadêmico da PUC Goiás para escrever e organizar histórias. O autor reúne o manuscrito, as fichas de personagens, a Bíblia da obra e as anotações no mesmo espaço. O editor funciona em telas pequenas e no navegador. A assistente Lore ajuda a consultar a obra e sugerir alterações que o autor pode revisar antes de aplicar.
 
-Desenvolvido com React Native, TypeScript e Expo, o projeto explora uma experiência de escrita no celular com armazenamento local. A identidade própria do LoreBook segue o conceito **códice editorial contemporâneo**: papel claro, tinta escura, ameixa, latão discreto e títulos serifados. O corpo usa fonte de sistema para leitura confortável, sem pacotes de fontes ou UI kits.
+**Equipe** · Pedro Henrique de Araujo Pereira e Henrique Borges da Silva
 
-## Objetivos
+**Projeto** · Análise e Desenvolvimento de Sistemas, Projeto Integrador 2026/2
 
-- Explorar um fluxo simples de escrita e organização literária em telas pequenas.
-- Manter o manuscrito e seu planejamento organizados por obra.
-- Acompanhar a evolução dos capítulos, do rascunho à conclusão.
-- Experimentar navegação, legibilidade e feedback antes de ampliar o aplicativo.
-- Priorizar o uso local, com contas no próprio dispositivo e sem serviço de nuvem.
+## Escolha o modo de execução
 
-## Funcionalidades
+| Modo | O que é necessário | O que você pode testar |
+| --- | --- | --- |
+| Demonstração local | Node.js e Expo | Conta local de demonstração, biblioteca, editor, fichas, Bíblia e anotações no SQLite |
+| Conta LoreBook | Expo, API Spring Boot e um projeto Supabase | Cadastro e login, escrita offline com a mesma conta, sincronização, painel administrativo, carteira e loja de créditos |
+| Conta LoreBook com IA | Ambiente online e um provedor configurado pelo administrador | Chat da obra, busca em capítulos sincronizados e ações de IA no editor |
 
-### Conta e perfis
+A loja usa **Pix simulado** e funciona mesmo com a Lore desativada. A escrita, o planejamento e a sincronização também independem de um provedor de IA.
 
-- Cadastro e login locais com nome, e-mail e senha.
-- Perfil **Usuário (USER)**: cria, consulta, edita e exclui suas próprias obras e capítulos.
-- Perfil **Administrador (ADMIN)**: escreve nas próprias obras e consulta usuários, metadados administrativos de suas obras e o diagnóstico SQLite em uma área administrativa separada.
-- Sessão restaurada automaticamente ao reabrir o aplicativo.
-- Dados da conta e saída com confirmação em **Configurações**.
+## Pré-requisitos
 
-Cada obra tem um proprietário. A lista pessoal mostra somente as obras da conta autenticada, inclusive para Administrador. O perfil não é escolhido no formulário: a primeira conta cadastrada recebe Administrador e todas as seguintes recebem Usuário. A atribuição é informada após o cadastro.
-
-O painel administrativo mostra nome, e-mail, perfil, status e quantidade de obras das contas, sem credenciais. ADMIN pode consultar metadados administrativos das obras de outros usuários, sem acesso ao conteúdo do manuscrito: título da obra, gênero, quantidade de capítulos, progresso agregado e data de atualização. O painel não abre obras nem expõe títulos ou conteúdo de capítulos individuais. O detalhe também permite ativar/desativar contas USER. Não há exclusão de contas, alteração de senha de terceiros ou edição de perfis. Contas ADMIN são preservadas: não é permitido desativar a própria conta nem o último Administrador ativo.
-
-Contas desativadas não entram no aplicativo; suas obras permanecem salvas. A desativação remove a sessão da conta. A restauração também descarta sessões de contas inativas, e os repositórios revalidam o status antes de liberar dados ou alterações.
-
-### Obras e manuscrito
-
-- Duas obras de exemplo, atribuídas ao primeiro Administrador, com conteúdos independentes.
-- CRUD de obras: criar, listar, editar título/gênero e excluir com confirmação.
-- Visão geral com quantidade de capítulos, contagem de palavras e porcentagem de capítulos concluídos.
-- CRUD de capítulos: criar, ler, editar título/texto/status e excluir com confirmação.
-- Status: **Rascunho**, **Em revisão** ou **Concluído**.
-- Salvamento manual de título, texto e status no dispositivo, com contagem real de palavras.
-- Aviso ao sair do editor com alterações pendentes, com opções para salvar, continuar escrevendo ou descartar.
-- Títulos obrigatórios de 1–80 caracteres após trim; gênero opcional de até 40 caracteres. Validação também nos repositórios.
-- Exclusão de obra e capítulos associados na mesma transação, com rollback em caso de erro.
-
-### Planejamento da história
-
-- Fichas demonstrativas de personagens com perfil, objetivos e conflitos.
-- Bíblia da obra com informações sobre mundo, locais e regras.
-- Área de notas e ideias separada do manuscrito.
-
-### Navegação e feedback
-
-- Navegação entre obra, capítulos, personagens, bíblia e notas.
-- Estados de carregamento, conteúdo vazio, erro e salvamento.
-- Mensagens discretas de sucesso, dispensáveis e com fechamento automático.
-- Confirmações consistentes para excluir, sair da conta, descartar alterações e desativar usuário.
-- Labels visíveis, nomes acessíveis, botões com altura mínima de 48 px e navegação respeitando safe area.
-- Ações para tentar novamente quando uma operação falha.
-- Prévia visual dos estados em **Obra → Configurações → Prévia dos estados**, sem alterar os dados da obra.
-
-## Tecnologias
-
-| Tecnologia | Uso |
+| Ferramenta | Versão ou equipamento |
 | --- | --- |
-| React Native e Expo | Interface mobile e execução do aplicativo |
-| TypeScript | Tipagem do código |
-| Expo SQLite | Persistência local das obras e dos capítulos |
-| Expo Crypto | Salt aleatório e hash das senhas locais |
-| React Native Web | Execução da interface no navegador |
-| React Native Safe Area Context | Respeito às áreas seguras da tela |
+| Git | Para clonar o código |
+| Node.js e npm | Node.js 22 LTS atualizado, a partir de 22.13 |
+| Navegador | Chrome ou Edge atual para testar Expo Web e SQLite com WebAssembly |
+| Java e Maven | JDK 21 e Maven 3.9+ para executar a API. Confira o Java usado com `mvn -version` |
+| Supabase | Projeto de desenvolvimento para autenticação e PostgreSQL no modo online |
+| Dispositivo móvel | Android físico ou emulador com cliente compatível com Expo SDK 57. Para o simulador iOS, use macOS e Xcode |
 
-## Como rodar
+## 1. Baixar o código e instalar as dependências
 
-### Pré-requisitos
+Execute no PowerShell a partir da pasta onde deseja criar a cópia do projeto. Se já extraiu o código, abra diretamente a pasta que contém `package.json` e `App.tsx`.
 
-- Node.js 22 ou superior e npm.
-- Terminal aberto na pasta do projeto.
-- Para Android: emulador configurado ou dispositivo com ambiente Expo compatível com o projeto.
-- Para o simulador iOS: macOS e Xcode.
-- Para web: navegador com suporte a WebAssembly e SharedArrayBuffer.
-
-### Instalação e início
-
-```bash
+```powershell
+git clone https://github.com/pharaujodev/Prototipo-LoreBook.git
+cd Prototipo-LoreBook
+node --version
 npm ci
-npm start
 ```
 
-O Expo inicia o servidor de desenvolvimento e apresenta as opções para abrir o aplicativo. Para escolher a plataforma diretamente:
+O mesmo comando de instalação vale no Bash.
 
-| Comando | Plataforma |
+### Testar só o modo local
+
+Comece com o Expo sem uma configuração online preenchida. Rode na raiz do projeto:
+
+```powershell
+npm run web:preview
+```
+
+O comando exporta o app e serve a prévia em [http://localhost:8081](http://localhost:8081) com os cabeçalhos do SQLite Web. Abra a página e crie uma conta de demonstração. A primeira conta local recebe o perfil de administrador e as obras de exemplo. Esse perfil pertence ao banco local deste navegador ou aparelho.
+
+Para usar a conta online, prossiga para a configuração da API.
+
+## 2. Preparar o Supabase e iniciar a API
+
+1. Crie ou selecione um projeto Supabase de desenvolvimento. No painel, obtenha a **Project URL**, a chave **Publishable**, os dados de **Connect → Session pooler** e o certificado CA do banco.
+2. Configure o login por e-mail e confira se a assinatura dos tokens usa uma chave assimétrica ativa, **ECC (P-256/ES256)** ou **RSA (RS256)**.
+3. Abra um terminal separado. Siga [Configuração e execução da API](backend/README.md#configuração-e-execução) para criar o arquivo privado `backend.env`, configurar a conexão PostgreSQL e executar o Spring Boot. O arquivo fica fora do repositório e é carregado pelo Spring nas próximas sessões.
+4. Aguarde a inicialização do Spring e do Flyway. A API usa `http://localhost:8080` por padrão. O Flyway cria o schema `lorebook` e aplica as migrações até a V11 automaticamente.
+
+## 3. Configurar e iniciar o Expo
+
+No terminal do app, aberto na raiz, crie a configuração do frontend a partir do exemplo:
+
+```powershell
+Copy-Item .env.example .env.local
+notepad .env.local
+```
+
+Se `.env.local` já existir, abra o arquivo existente. No Bash, use `cp .env.example .env.local` para a primeira configuração.
+
+Preencha as três variáveis com os dados do mesmo projeto Supabase usado no Spring:
+
+```dotenv
+EXPO_PUBLIC_SUPABASE_URL=https://SEU-PROJETO.supabase.co
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_SUA_CHAVE
+EXPO_PUBLIC_LOREBOOK_API_URL=http://localhost:8080
+```
+
+As variáveis `EXPO_PUBLIC_*` entram no código distribuído ao cliente. Guarde a senha do PostgreSQL, as chaves de provedor e as chaves administrativas apenas no servidor. Consulte a [documentação do Expo sobre variáveis de ambiente](https://docs.expo.dev/guides/environment-variables/).
+
+Com a API ainda rodando, inicie a prévia Web:
+
+```powershell
+npm run web:preview
+```
+
+Abra [http://localhost:8081](http://localhost:8081). Use esse endereço como origem da Web. Depois de mudar a configuração do app ou editar seu código, encerre a prévia com `Ctrl+C` e rode o comando novamente para exportar as mudanças.
+
+### Executar no celular ou no emulador
+
+| Alvo | URL da API no `.env.local` |
 | --- | --- |
-| `npm run android` | Android |
-| `npm run ios` | Simulador iOS, no macOS |
-| `npm run web` | Navegador |
+| Web no computador que roda a API | `http://localhost:8080` |
+| Celular na mesma rede do computador | `http://IP_DO_COMPUTADOR:8080` |
+| Android Studio Emulator | `http://10.0.2.2:8080` |
+| Simulador iOS no Mac que roda a API | `http://localhost:8080` |
 
-No Windows, use Android ou web. As versões das dependências estão definidas em `package.json` e `package-lock.json`.
+No Windows, use `ipconfig` para achar o IPv4 do computador na rede local. Para um aparelho físico, mantenha celular e computador na mesma rede e deixe a porta da API acessível nessa rede. Após atualizar a URL, reinicie o Expo. Execute `npm start` para abrir o projeto com um cliente Expo compatível, ou `npm run android` para usar um emulador Android em execução. Em macOS, `npm run ios` abre o simulador iOS.
 
-## Como usar
+## 4. Primeiro acesso e testes manuais
 
-1. Toque em **Criar conta** e preencha nome, e-mail, senha e confirmação. A senha deve ter pelo menos seis caracteres.
-2. Após cadastrar, entre com seu e-mail e senha.
-3. Em **Minhas obras**, toque em **Nova obra**, preencha título e gênero e crie. O primeiro Administrador também recebe as obras de exemplo.
-4. Na home da obra, crie um capítulo, edite título e texto, selecione o status e toque em **Salvar capítulo**. Essa função está disponível aos dois perfis.
-5. Em **Configurações**, consulte sua conta ou saia para entrar com outra conta.
-6. Como Administrador, use **Configurações → Painel administrativo → Ver detalhes** para consultar o usuário e os metadados de suas obras ou ativar/desativar uma conta USER. O diagnóstico fica no painel.
+1. **Conta online** · No app, escolha **Criar conta**. Confirme o e-mail quando o Supabase solicitar e entre pela primeira vez com internet. Ao primeiro acesso à API, o Spring registra o perfil `USER` e concede 20 créditos de boas-vindas.
+2. **Obra e planejamento** · Crie uma obra e um capítulo. No editor, experimente **B**, **I**, **¶** e **Prévia**, depois toque em **Salvar capítulo**. Crie também uma ficha, uma anotação e um item da Bíblia.
+3. **Sincronização** · Mantenha o app aberto, desconecte a rede, altere o capítulo e salve. Reconecte e aguarde a sincronização. Abra a mesma conta em outro aparelho ou perfil de navegador e confira o conteúdo. Uma edição concorrente pode gerar cópia de conflito para preservar os dois textos.
+4. **Créditos** · Vá a **Conta → Carteira de créditos → Loja de créditos**. Escolha um pacote e teste uma recusa e uma aprovação no checkout. Confira o valor atualizado e o lançamento no extrato após aprovar. O QR é ilustrativo.
+5. **Admin e Lore** · Atribua o primeiro perfil administrativo e configure o provedor seguindo as seções abaixo. Em uma obra sincronizada, abra **Chat da obra** ou **Ações de IA** no editor e confira o envio, a prévia e o extrato.
 
-Para editar a obra, use **Editar título e gênero** na home. A opção **Excluir obra** fica no fim dessa tela. Para excluir um capítulo, abra o editor e use **Excluir capítulo**, abaixo do manuscrito. Confirme somente após revisar a mensagem: exclusões são definitivas no dispositivo. Excluir uma obra também remove seus capítulos.
+Cada aparelho precisa de internet no primeiro login. Depois, a sessão e o acervo local permitem continuar escrevendo offline. O editor exige salvar para colocar a mudança na fila. Na Web, mantenha a aba aberta durante o teste offline.
 
-Ao reabrir o aplicativo no mesmo dispositivo, a sessão é recuperada antes de mostrar o acervo. Para trocar de conta, use **Sair da conta → Confirmar saída**.
+### Configurar o primeiro administrador online
 
-Use **Personagens** e **Bíblia da obra** como referência durante o planejamento. Registre ideias em **Notas**; elas permanecem apenas durante a sessão, para ambos os perfis.
+1. Entre no LoreBook com a conta que vai administrar o projeto, para criar seu perfil no banco.
+2. Em **Supabase → Authentication → Users**, copie o UID dessa conta. No SQL Editor do projeto de desenvolvimento, substitua o UID no comando:
 
-**Painel administrativo → Banco local → Verificar banco** consulta as quantidades reais de obras, capítulos e usuários no SQLite. A consulta ocorre sob demanda, sem contadores fixos ou acesso ao banco a cada renderização. A lista de usuários é carregada ao entrar na tela e pode ser atualizada pelo botão. O acesso administrativo é protegido tanto na interface quanto nas ações e consultas; Usuário não tem acesso a essa área.
+```sql
+UPDATE lorebook.accounts
+SET role = 'ADMIN'
+WHERE user_id = 'UID_DA_CONTA_ADMIN'::uuid
+RETURNING email, role, status;
+```
 
-## Dados e limites do protótipo
+3. Confira o retorno, saia e entre de novo. Abra **Conta → Painel administrativo** para consultar contas, ativar ou desativar perfis `USER`, conceder créditos, gerenciar pacotes e configurar a Lore.
 
-| Recurso | Comportamento |
+### Configurar a Lore
+
+Siga [Configuração da Lore no backend](backend/README.md#configurar-a-lore) para preparar a proteção das credenciais. Em **Conta → Painel administrativo → Configuração da Lore**, escolha a conexão, o modelo e a cota de solicitações. Depois salve e ative o chat.
+
+- **Chat da obra** · O autor pode anexar trechos, fichas e entradas da Bíblia. Com **Buscar na obra** ativo, a API seleciona até três passagens relevantes dos capítulos sincronizados. O chat pode indicar os capítulos consultados. Cada resposta válida custa 1 crédito.
+- **Ações no editor** · **Continuar daqui** custa 2 créditos. **Reescrever trecho**, **Melhorar diálogo** e **Intensificar emoção** custam 1. O autor decide se aplica o texto da prévia. Falhas de geração devolvem os créditos reservados.
+- **Loja** · Os pacotes simulados dão 50 créditos por R$ 4,90, 150 por R$ 12,90 ou 400 por R$ 29,90. Para testar o aviso de saldo e o retorno à mensagem ou seleção, siga o [guia de créditos](GUIA_CREDITOS.md#teste-manual).
+
+### Importar obras da antiga conta local
+
+Em **Conta → Importar obras antigas**, entre na conta local anterior e selecione as obras a copiar. O acervo original continua no aparelho. O LoreBook preserva como cópia de conflito uma edição local pendente quando já existe uma versão correspondente na conta online.
+
+## Arquitetura e privacidade
+
+| Parte | Responsabilidade |
 | --- | --- |
-| Obras de exemplo | Duas obras adicionadas na primeira inicialização do banco |
-| Obras | Criação, título, gênero, proprietário e exclusão no SQLite local (`lorebook.db`) |
-| Capítulos | Título, conteúdo, status, palavras e exclusão persistidos |
-| Salvamento | Manual no editor; título e status também exigem salvar |
-| Contas e sessão | Persistidas localmente no SQLite; no máximo uma sessão ativa |
-| Notas | Editáveis por ambos os perfis, mantidas apenas durante a sessão |
-| Personagens e bíblia | Conteúdo demonstrativo, somente consulta |
-| Novas fichas e registros da Bíblia | Ainda indisponíveis; obras novas mostram estados vazios |
-| Backup, recuperação de senha e sincronização | Ainda indisponíveis |
+| `src/presentation/` | Telas, componentes e navegação |
+| `src/application/` | Hooks, sessões, fila de sincronização e casos de uso do app |
+| `src/domain/` | Tipos, validações, permissões e regras puras |
+| `src/data/repositories/` e `src/infrastructure/` | SQLite, SecureStore e clientes HTTP |
+| `backend/` | API Spring Boot com features em `domain`, `application`, `infrastructure` e `web` |
+| `docs/` | Documentação acadêmica, modelagem e apresentação |
 
-Os capítulos salvos permanecem disponíveis ao reabrir o aplicativo no mesmo dispositivo. As notas são temporárias e não são recuperadas após encerrar a sessão ou sair da conta. Não há backend nem compartilhamento automático de dados entre dispositivos. A migração do banco adiciona as tabelas de autenticação sem apagar obras ou capítulos existentes.
+O **SQLite** mantém os dados neste dispositivo. O **Supabase Auth** autentica o usuário e emite o JWT. O **Spring Boot** valida o token, aplica as regras de acesso e sincroniza pelo PostgreSQL do Supabase. Cada autor acessa suas próprias obras. O administrador consulta dados de conta e metadados das obras, sem acesso aos manuscritos ou aos capítulos individuais de terceiros.
 
-O schema atual é **5**. A atualização é transacional, sem apagar tabelas, obras ou capítulos:
+O envio à Lore ocorre quando o autor aciona o chat ou uma ação de IA. A conexão escolhida pelo administrador recebe a mensagem e o contexto pertinente à operação, como anexos selecionados, passagens recuperadas ou texto próximo da seleção. O histórico do chat pertence à obra da conta autenticada.
 
-- `users.status` é adicionado com padrão ACTIVE e constraint ACTIVE/DISABLED.
-- `projects.owner_user_id` é adicionado com chave estrangeira para `users.id` e índice. Não existe `user_id` redundante em capítulos: a autorização vem da obra.
-- O SQLite permite adicionar essa coluna inicialmente nullable. Obras antigas podem ficar sem proprietário somente enquanto não há contas. O primeiro cadastro ADMIN e a atribuição dessas obras acontecem na mesma transação; uma falha reverte ambos.
-- Se já houver contas ADMIN no schema anterior, a migração atribui obras sem proprietário ao ADMIN mais antigo (data de criação, com desempate pela ordem de inserção).
-- Triggers impedem novas obras sem proprietário ou a remoção do vínculo existente. A FK impede referência a usuário inexistente. O repositório obtém o proprietário da conta autenticada, sem aceitar um proprietário informado no formulário.
-- Para o schema intermediário 3 (AUTHOR/READER), a conta mais antiga passa a ADMIN e as demais a USER. IDs, hashes, salts e sessão são preservados. Como o CHECK antigo não aceita os novos perfis, as tabelas antigas são renomeadas para `users_legacy_v3` e `app_session_legacy_v3` e mantidas como arquivo de compatibilidade; as tabelas ativas recebem os registros convertidos. Nenhuma tabela é descartada. Esse arquivo mantém credenciais antigas e não é usado pelo aplicativo.
-- Schemas 4 → 5 usam apenas ALTER TABLE, preenchimento de propriedade, índice e triggers. Inicializações repetidas não duplicam ou sobrescrevem conteúdo.
+## Verificações de desenvolvimento
 
-O CRUD atual usa esse schema sem nova migração. Excluir obra remove explicitamente seus capítulos na mesma transação, inclusive em bancos antigos sem cascade. Os números dos capítulos restantes não são alterados após uma exclusão. Os IDs, vínculos e timestamps existentes são preservados; alterações atualizam `updated_at`.
+Na raiz do app:
 
-As senhas não são guardadas em texto puro: cada conta usa salt aleatório individual de 16 bytes e hash SHA-256 via `expo-crypto`. **Esta solução é adequada ao protótipo acadêmico local, mas em produção seria recomendado backend com KDF apropriado, como Argon2, scrypt ou bcrypt.** O banco não é criptografado, e a autorização do aplicativo não protege contra adulteração direta do arquivo SQLite.
-
-Na web, os dados pertencem ao armazenamento do navegador e à origem usada. Limpar os dados do site remove esse armazenamento.
-
-O aplicativo ainda é um protótipo: algumas áreas usam conteúdo fictício e recursos indisponíveis são identificados na interface.
-
-## Desenvolvimento
-
-```bash
+```powershell
 npm run typecheck
 npm test
-npx expo-doctor
-npx expo export --platform web
 ```
 
-- `npm run typecheck`: verifica a tipagem TypeScript.
-- `npm test`: executa testes de autenticação, sessão, permissões, persistência e migração, usando SQLite via `node:sqlite`. Nos testes, a ponte nativa do Expo Crypto é substituída pelas primitivas equivalentes do Node; a integração nativa precisa ser conferida no dispositivo.
-- `npx expo-doctor`: verifica configuração e compatibilidade do projeto Expo.
-- `npx expo export --platform web`: gera a versão web na pasta `dist`.
+Na pasta `backend`:
 
-O `metro.config.js` configura WebAssembly e os cabeçalhos necessários ao SQLite web no servidor de desenvolvimento. Uma hospedagem da versão exportada também precisa enviar os cabeçalhos `Cross-Origin-Opener-Policy: same-origin` e `Cross-Origin-Embedder-Policy: credentialless`.
-
-Os testes automatizados não substituem a conferência da interface, do teclado, da navegação e da persistência em dispositivos Android/iOS.
-
-## Arquitetura atual
-
-```text
-Presentation → Application
-Application → Domain
-Application → Data / Repositories → Infrastructure / SQLite
+```powershell
+mvn test
 ```
 
-Telas apresentam e coletam dados; hooks/contexto coordenam estado; validações e permissões são regras puras; repositórios revalidam a conta e o proprietário antes de executar SQL. A arquitetura evolui por necessidade, sem introduzir navegação ou estado global externos.
+Os testes de integração do backend usam um [PostgreSQL separado para testes](backend/README.md#testes-e-empacotamento). Para gerar a versão Web, rode `npx expo export --platform web` na raiz. O comando `npm run web:preview` já aplica os cabeçalhos localmente. Em outra hospedagem, o servidor que hospedar `dist` deve enviar `Cross-Origin-Opener-Policy: same-origin` e `Cross-Origin-Embedder-Policy: credentialless` para o SQLite Web.
 
-- `presentation/screens/` e `presentation/components/`: telas, controles, feedback visual e composição dos fluxos `AuthFlow`, `AuthGate` e `DatabaseGate`.
-- `application/contexts/`: `AuthContext` gerencia autenticação/sessão; `FeedbackContext` centraliza estado, confirmação e mensagens transitórias.
-- `application/hooks/`: CRUD e rascunhos em `useProjects`/`useChapters`, autorização e acesso em `useAuthorization`/`useProjectAccess`, ciclo de inicialização do banco em `useDatabase`.
-- `application/actions/chapterActions.ts`: verificação de permissão antes das operações de escrita.
-- `domain/auth/`, `domain/permissions/`, `domain/validation/` e `domain/types/`: tipos, permissões, validações e regras puras, sem React ou SQLite.
-- `data/repositories/authRepository.ts`: cadastro, credenciais, sessão e revalidação da conta ativa.
-- `data/repositories/adminRepository.ts`: lista/detalhe de usuários, consulta de metadados administrativos das obras e mudança de status.
-- `data/repositories/contentRepository.ts`: operações de obras e capítulos com proprietário obrigatório; `diagnosticsRepository.ts`: contagens administrativas.
-- `infrastructure/database/database.ts` e `transactions.ts`: schema, migrações, inicialização e transações SQLite, inclusive na Web.
-- `infrastructure/security/passwords.ts`: implementação do salt/hash com Expo Crypto.
-- `data/mock.ts`: dados demonstrativos existentes; `theme.ts`: tema compartilhado.
-- `App.tsx`: composição dos fluxos e navegação existente, controlada por estado.
+## Problemas comuns
 
-### Regras de negócio
-
-| Regra | Comportamento |
+| Sintoma | Confira |
 | --- | --- |
-| RN-01 | A primeira conta cadastrada localmente recebe ADMIN |
-| RN-02 | Contas posteriores recebem USER; o cadastro não aceita escolha de perfil |
-| RN-03 | E-mail normalizado com trim/lowercase e único no SQLite |
-| RN-04 | Toda obra recebe proprietário; legado é vinculado ao primeiro ADMIN |
-| RN-05 | USER e ADMIN só acessam conteúdo das próprias obras e capítulos |
-| RN-06 | ADMIN consulta usuários e metadados administrativos das obras, sem acesso ao manuscrito alheio |
-| RN-07 | DISABLED não autentica nem mantém sessão válida |
-| RN-08 | ADMIN não desativa a própria conta |
-| RN-09 | Pelo menos um ADMIN ativo deve ser preservado; alteração de status limitada a USER |
-| RN-10 | Capítulos herdam a autorização da obra |
-| RN-11 | Toda nova obra pertence à conta autenticada |
-| RN-12 | Somente proprietário modifica ou exclui a obra |
-| RN-13 | Somente proprietário ativo cria, edita ou exclui seus capítulos |
-| RN-14 | Excluir obra remove os capítulos associados de forma atômica |
-| RN-15 | Título de obra não pode ser vazio |
-| RN-16 | Título de capítulo não pode ser vazio |
-| RN-17 | Obra inexistente não recebe novos capítulos |
+| Abre no modo local quando você esperava login online | As três variáveis no `.env.local` da raiz. Reinicie o Expo após a alteração. |
+| O app informa que a API está indisponível | O log de inicialização do Spring, o endereço do backend e, na Web, a origem configurada em `LOREBOOK_WEB_ORIGIN`. |
+| A biblioteca Web não abre ou o navegador acusa erro de `SharedArrayBuffer` | Abra a aplicação por `npm run web:preview` em `http://localhost:8081` para receber os cabeçalhos do SQLite Web. |
+| A sincronização continua pendente | Salve o capítulo, deixe o app aberto e aguarde a rede voltar. **Conta → Sincronizar agora** permite antecipar a tentativa. |
+| A loja ou o chat aparece indisponível | Confirme o login online e a inicialização com a migração V11. Para usar a Lore, confira também o provedor ativo e se a obra está sincronizada. |
+| O Spring informa `Could not open SSL root certificate file` | Em `sslrootcert`, aponte para o arquivo CA baixado, como `C:\certs\supabase.crt`. Veja o [passo do certificado](backend/README.md#1-obter-os-dados-no-supabase). |
 
-A lista pessoal filtra por proprietário. Os repositórios validam conta ativa e propriedade antes de ler ou alterar conteúdo, sem bypass administrativo. A consulta administrativa exige ADMIN e retorna apenas metadados explícitos e agregados, sem liberar leitura ou escrita no manuscrito alheio. Os handlers e a interface também verificam as permissões. As transações mantêm cadastro/atribuição de legado e status/invalidação de sessão consistentes.
-
-### Evolução prevista
-
-Futuramente pode-se reutilizar IDs de usuário, vínculo de propriedade, perfis, status, regras puras e contratos dos repositórios. A tradução de `owner_user_id` (SQLite) para `ownerUserId` (TypeScript) fica na camada de dados. Não há backend, API ou sincronização implementados. Um backend futuro precisará validar identidade e autorização no servidor; o hash acadêmico e o contexto local não devem ser tratados como credenciais remotas.
-
-Navegação ainda é coordenada por estado no App, notas são temporárias e personagens/Bíblia continuam demonstrativos. Backend, sincronização, autenticação online, colaboração, publicação e recuperação de senha não estão implementados. Futuramente será exigido decisões próprias de segurança, conflitos e propagação de exclusões.
+O SQLite Web guarda os dados por origem. Trocar host/porta ou limpar os dados do navegador muda o acervo acessível naquele navegador. Use uma conta de teste e conteúdo fictício ao validar integrações com serviços externos.
