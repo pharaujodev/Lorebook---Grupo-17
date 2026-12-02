@@ -2,7 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { editorActionLabel } from '../../domain/ai/editorActions';
 import type { CreditEntry, CreditWallet, CreditWalletApi } from '../../domain/ai/workChat';
+import type { CreditUsageSummary } from '../../domain/credits/creditUsage';
 import { theme } from '../../theme';
+import { CreditUsageChart } from './CreditUsageChart';
 
 const labels = { GRANT: 'Créditos concedidos', RESERVED: 'Resposta em andamento', CHARGED: 'Resposta do chat', REFUNDED: 'Crédito devolvido' };
 const failures: Record<string, string> = {
@@ -24,9 +26,12 @@ function entryLabel(entry: CreditEntry): string {
   return action && entry.kind === 'CHARGED' ? 'IA no editor: ' + action : labels[entry.kind];
 }
 
-export function CreditHistory({ wallet, admin = false }: { wallet: CreditWallet; admin?: boolean }) {
+export function CreditHistory({ wallet, admin = false, usage }: {
+  wallet: CreditWallet; admin?: boolean; usage?: CreditUsageSummary | null;
+}) {
   return <>
     <Text style={styles.balance} accessibilityRole="header">{wallet.balance.toLocaleString('pt-BR')} {wallet.balance === 1 ? 'crédito' : 'créditos'}</Text>
+    {usage ? <CreditUsageChart summary={usage} /> : null}
     {wallet.entries.length === 0 ? <Text style={styles.detail}>Nenhuma movimentação registrada.</Text> : null}
     {wallet.entries.map((entry) => (
       <View key={entry.kind + entry.id} style={styles.entry}>
@@ -52,6 +57,7 @@ export function CreditHistory({ wallet, admin = false }: { wallet: CreditWallet;
 export function ChatCreditStatement({ api }: { api: CreditWalletApi }) {
   const [wallet, setWallet] = useState<CreditWallet | null>(null);
   const [error, setError] = useState('');
+  const [usage, setUsage] = useState<CreditUsageSummary | null>(null);
   useEffect(() => {
     const request = new AbortController();
     void api.wallet(request.signal).then((result) => {
@@ -59,11 +65,15 @@ export function ChatCreditStatement({ api }: { api: CreditWalletApi }) {
     }).catch((failure) => {
       if (!request.signal.aborted) setError(failure instanceof Error ? failure.message : 'Não foi possível abrir o extrato.');
     });
+    // O gráfico é complementar: se o resumo falhar, o extrato continua disponível.
+    void api.usageSummary(request.signal).then((result) => {
+      if (!request.signal.aborted) setUsage(result);
+    }).catch(() => undefined);
     return () => request.abort();
   }, [api]);
 
   return <ScrollView contentContainerStyle={styles.statement}>
-    {wallet ? <CreditHistory wallet={wallet} /> : error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> :
+    {wallet ? <CreditHistory wallet={wallet} usage={usage} /> : error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> :
       <ActivityIndicator color={theme.colors.primary} accessibilityLabel="Carregando extrato" />}
   </ScrollView>;
 }

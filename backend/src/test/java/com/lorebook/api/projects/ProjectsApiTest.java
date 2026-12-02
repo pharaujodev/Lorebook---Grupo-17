@@ -701,6 +701,12 @@ class ProjectsApiTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.balance").value(1))
                 .andExpect(jsonPath("$.entries[?(@.action == 'rewrite' && @.kind == 'CHARGED')].kind").value("CHARGED"))
                 .andExpect(jsonPath("$.entries[?(@.action == 'rewrite' && @.kind == 'REFUNDED')].kind").value("REFUNDED"));
+        // O resumo do gráfico conta só o que foi cobrado: o estorno não entra.
+        mvc.perform(get("/api/credits/summary").header(HttpHeaders.AUTHORIZATION, bearer(alice)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.days.length()").value(7))
+                .andExpect(jsonPath("$.editorCredits").value(1)).andExpect(jsonPath("$.chatCredits").value(0))
+                .andExpect(jsonPath("$.purchasedCredits").value(0));
+        mvc.perform(get("/api/credits/summary")).andExpect(status().isUnauthorized());
 
         sendAction(actions, alice, "continue", "").andExpect(status().isPaymentRequired())
                 .andExpect(jsonPath("$.code").value("BALANCE"));

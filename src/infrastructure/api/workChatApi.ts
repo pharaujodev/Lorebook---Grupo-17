@@ -4,6 +4,7 @@ import type { EditorActionResult } from '../../domain/ai/editorActions';
 import type { AiApi, AiIntegration, ChatView, CreditWallet } from '../../domain/ai/workChat';
 import { OnlineRequestError, requestOnline, type OnlineApiConfig, type OnlineSession } from './onlineApi';
 import { requestWorkChatStream } from './workChatStream';
+import type { CreditUsageSummary } from '../../domain/credits/creditUsage';
 
 export function createWorkChatApi(config: OnlineApiConfig,
   getSession: (expiredToken?: string) => Promise<OnlineSession>): AiApi & CreditStoreApi & CreditPackageAdminApi {
@@ -50,6 +51,7 @@ export function createWorkChatApi(config: OnlineApiConfig,
     clear: (projectId) => request<ChatView>(chat(projectId), 'DELETE'),
     runEditorAction: (projectId, input) => request<EditorActionResult>(actions(projectId), 'POST', input),
     wallet: (signal) => request<CreditWallet>('/api/credits', 'GET', undefined, signal),
+    usageSummary: (signal) => request<CreditUsageSummary>('/api/credits/summary', 'GET', undefined, signal),
     userCredits: (userId, signal) => request<CreditWallet>(credits(userId), 'GET', undefined, signal),
     grant: (userId, grant) => request<CreditWallet>(credits(userId), 'POST', grant),
     integration: (signal) => request<AiIntegration>('/api/admin/ai', 'GET', undefined, signal),

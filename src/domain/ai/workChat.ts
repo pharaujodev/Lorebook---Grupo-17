@@ -1,5 +1,6 @@
 import type { PlanningEntry } from '../planning/planning';
 import type { EditorActionApi } from './editorActions';
+import type { CreditUsageSummary } from '../credits/creditUsage';
 
 export const CHAT_PRICE = 1;
 export const MAX_CHAT_QUESTION = 1600;
@@ -48,6 +49,8 @@ export interface WorkChatApi {
 
 export interface CreditWalletApi {
   wallet(signal?: AbortSignal): Promise<CreditWallet>;
+  /** Consumo dos últimos 7 dias, para o gráfico do extrato. */
+  usageSummary(signal?: AbortSignal): Promise<CreditUsageSummary>;
 }
 
 export interface AiAdminApi {
