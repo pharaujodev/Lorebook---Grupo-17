@@ -8,6 +8,7 @@ import { theme } from '../../theme';
 import type { Chapter, Project, ScreenName } from '../../domain/types/content';
 import type { AuthUser } from '../../domain/auth/authTypes';
 import { canCreateChapter } from '../../domain/permissions/permissions';
+import { useTextExport } from '../../application/hooks/useTextExport';
 
 type Props = {
   user: AuthUser;
@@ -34,6 +35,7 @@ export function WorkHomeScreen({
   const { width } = useWindowDimensions();
   const wide = width >= 940;
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const exporter = useTextExport();
   const canManage = !readOnly && canCreateChapter(user);
   const target = chapters.find((chapter) => chapter.id === recentChapterId)
     ?? chapters.find((chapter) => chapter.status !== 'Concluído')
@@ -60,6 +62,8 @@ export function WorkHomeScreen({
       </View>
       {canManage && optionsOpen ? (
         <View style={styles.optionsPanel}>
+          <AppButton label="Exportar obra (.txt)" secondary style={styles.inlineButton} busy={exporter.exporting}
+            onPress={() => { setOptionsOpen(false); void exporter.shareWork(project.title, chapters); }} />
           <AppButton label="Editar título e gênero" secondary style={styles.inlineButton} onPress={() => { setOptionsOpen(false); onEdit(); }} />
           <Pressable accessibilityRole="button" onPress={() => { setOptionsOpen(false); onDelete(); }} style={styles.delete}>
             <Text style={styles.deleteText}>Excluir obra</Text>

@@ -3,6 +3,7 @@ import {
   KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, type TextStyle, View,
 } from 'react-native';
 import { useEditorAction, type EditorAiApi } from '../../application/hooks/useEditorAction';
+import { useTextExport } from '../../application/hooks/useTextExport';
 import type { AuthUser } from '../../domain/auth/authTypes';
 import { canEditChapter } from '../../domain/permissions/permissions';
 import { chapterStatuses, type Chapter, type ChapterStatus } from '../../domain/types/content';
@@ -135,6 +136,7 @@ export function EditorScreen({
   const selection = useRef<ManuscriptSelection>({ start: 0, end: 0 });
   const input = useRef<TextInput>(null);
   const assistant = useEditorAction(ai?.api, ai?.projectId);
+  const exporter = useTextExport();
   const editingPreview = previewChapter === chapter.id;
   const titleLines = title.includes('\n') || title.length > (wide ? 44 : 23) ? 2 : 1;
   const updateFocus = (focused: boolean) => {
@@ -198,6 +200,9 @@ export function EditorScreen({
           </View>
           {!focusMode && onChat ? <EditorControl label="Abrir Chat da Obra"
             text="Chat" disabled={busy} onPress={onChat} /> : null}
+          {!focusMode ? <EditorControl label="Exportar capítulo como texto" text="Exportar"
+            disabled={busy || exporter.exporting}
+            onPress={() => void exporter.shareChapter(projectTitle, { number: chapter.number, title, content })} /> : null}
           {!focusMode ? (
             <EditorControl label={showOutline ? 'Fechar sumário' : 'Abrir sumário'}
               text={showOutline ? 'Fechar' : 'Sumário'} pressedState={showOutline} onPress={onToggleOutline} />
