@@ -1,14 +1,17 @@
-import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ChapterRow } from '../components/ChapterRow';
 import { FeedbackState } from '../components/FeedbackState';
-import { Chapter } from '../../domain/types/content';
+import { AppButton, AppField } from '../components/FormControls';
 import { theme } from '../../theme';
-import { useAuth } from '../../application/contexts/AuthContext';
+import type { AuthUser } from '../../domain/auth/authTypes';
+import type { Chapter } from '../../domain/types/content';
 import { canCreateChapter } from '../../domain/permissions/permissions';
-import { StatusBadge } from '../components/StatusBadge';
-import { AppButton } from '../components/FormControls';
+import { filterByTitle } from '../../domain/search/titleSearch';
 
 type Props = {
+  user: AuthUser;
+  online?: boolean;
   readOnly?: boolean;
   chapters: Chapter[];
   loading?: boolean;
@@ -18,53 +21,55 @@ type Props = {
   onCreateChapter: () => void;
 };
 
-export function ChaptersScreen({ readOnly = false, chapters, loading, errorMessage, onRetry, onOpenChapter, onCreateChapter }: Props) {
-  const { user } = useAuth();
+export function ChaptersScreen({
+  user, online = false, readOnly = false, chapters, loading, errorMessage, onRetry, onOpenChapter, onCreateChapter,
+}: Props) {
+  const [search, setSearch] = useState('');
   const canCreate = !readOnly && canCreateChapter(user);
+  const visibleChapters = filterByTitle(chapters, search);
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      {!loading && !errorMessage && chapters.length > 0 ? <View style={styles.heading}><Text style={styles.sectionTitle}>Seu manuscrito</Text><Text style={styles.help}>Abra um capítulo para escrever, revisar ou excluir.</Text></View> : null}
-      {canCreate && !loading && !errorMessage && chapters.length > 0 ? <AppButton label="＋ Novo capítulo" onPress={onCreateChapter} /> : null}
-      {loading ? <FeedbackState kind="loading" title="Carregando capítulos" message="Lendo os capítulos salvos no dispositivo." /> : null}
-      {!loading && errorMessage ? (
-        <FeedbackState kind="error" title="Não foi possível carregar os capítulos" message={errorMessage} actionLabel="Tentar novamente" onAction={onRetry} />
-      ) : null}
-      {!loading && !errorMessage && chapters.length === 0 ? (
-        <FeedbackState kind="empty" title="Sua primeira página espera" message={canCreate ? 'Uma cena, uma voz, uma ideia. Crie o primeiro capítulo e dê início à sua história.' : 'Esta obra ainda não tem capítulos para leitura.'} actionLabel={canCreate ? 'Criar capítulo' : undefined} onAction={canCreate ? onCreateChapter : undefined} />
-      ) : null}
-
-      {!loading && !errorMessage
-        ? chapters.map((chapter) => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Abrir capítulo ${chapter.number}, ${chapter.title}`}
-              key={chapter.id}
-              style={styles.card}
-              onPress={() => onOpenChapter(chapter.id)}
-            >
-              <View style={styles.number}><Text style={styles.numberText}>{chapter.number}</Text></View>
-              <View style={styles.body}>
-                <Text style={styles.title}>{chapter.title}</Text>
-                <Text style={styles.meta}>{chapter.words.toLocaleString('pt-BR')} palavras</Text>
-                <StatusBadge status={chapter.status} />
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      {loading ? <FeedbackState kind="loading" title="Carregando capítulos" message={online ? 'Consultando o manuscrito online.' : 'Consultando o manuscrito local.'} />
+        : errorMessage ? (
+          <FeedbackState kind="error" title="Não foi possível carregar os capítulos" message={errorMessage}
+            actionLabel="Tentar novamente" onAction={onRetry} />
+        ) : chapters.length === 0 ? (
+          <FeedbackState kind="empty" title="Nenhum capítulo" message="Os capítulos desta obra aparecerão aqui."
+            actionLabel={canCreate ? 'Criar capítulo' : undefined} onAction={canCreate ? onCreateChapter : undefined} />
+        ) : (
+          <>
+            <View style={styles.toolbar}>
+              <AppField label="Buscar capítulos por título" placeholder="Buscar capítulos por título" value={search} onChangeText={setSearch}
+                autoCapitalize="none" autoCorrect={false} returnKeyType="search" hideLabel containerStyle={styles.search} />
+              {canCreate ? <AppButton label="＋ Novo capítulo" onPress={onCreateChapter} style={styles.add} /> : null}
+            </View>
+            <Text style={styles.count}>
+              {visibleChapters.length === chapters.length
+                ? `${chapters.length} ${chapters.length === 1 ? 'capítulo' : 'capítulos'}`
+                : `${visibleChapters.length} de ${chapters.length} capítulos`}
+            </Text>
+            {visibleChapters.length === 0 ? (
+              <FeedbackState kind="empty" compact title="Nenhum capítulo encontrado" message="Tente outro título ou limpe a busca."
+                actionLabel="Limpar busca" onAction={() => setSearch('')} />
+            ) : (
+              <View style={styles.list}>
+                {visibleChapters.map((chapter, index) => (
+                  <View key={chapter.id} style={index > 0 && styles.divider}><ChapterRow chapter={chapter} onOpen={onOpenChapter} /></View>
+                ))}
               </View>
-              <Text style={styles.arrow}>›</Text>
-            </Pressable>
-          ))
-        : null}
-
+            )}
+          </>
+        )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: theme.layout.page, paddingBottom: theme.spacing.xxl, width: '100%', maxWidth: theme.layout.maxWidth, alignSelf: 'center' },
-  heading: { marginBottom: theme.spacing.sm }, sectionTitle: { fontFamily: theme.font.editorial, fontSize: 24, color: theme.colors.text }, help: { color: theme.colors.textMuted, fontSize: theme.typography.label, lineHeight: 22, marginTop: theme.spacing.sm },
-  card: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.surface, borderBottomWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.sm, padding: theme.spacing.lg, marginTop: theme.spacing.md, minHeight: 96 },
-  number: { width: 36, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  numberText: { fontSize: 26, fontFamily: theme.font.editorial, color: theme.colors.accent },
-  body: { flex: 1, marginLeft: 12 },
-  title: { fontSize: 20, fontFamily: theme.font.editorial, color: theme.colors.text },
-  meta: { color: theme.colors.textMuted, fontSize: theme.typography.caption, marginTop: theme.spacing.sm },
-  arrow: { fontSize: 27, color: theme.colors.accent },
+  content: { padding: 16, paddingBottom: 30, width: '100%', maxWidth: theme.layout.maxWidth, alignSelf: 'center' },
+  toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  search: { flexGrow: 1, flexBasis: 153, minWidth: 0, marginTop: 0 },
+  add: { marginTop: 0, paddingHorizontal: 10 },
+  count: { fontSize: 13, lineHeight: 17, color: theme.colors.textMuted, marginTop: 13, marginBottom: 7 },
+  list: { borderRadius: 10, borderWidth: 1, borderColor: theme.colors.border, overflow: 'hidden' },
+  divider: { borderTopWidth: 1, borderColor: theme.colors.border },
 });

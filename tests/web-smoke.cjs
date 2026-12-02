@@ -49,7 +49,7 @@ async function newProject(page, title) {
   await page.getByLabel('Gênero (opcional)', { exact: true }).fill('Conto');
   await page.getByRole('button', { name: 'Criar obra', exact: true }).click();
   await visible(page.getByText('Obra criada com sucesso.', { exact: false }));
-  await visible(page.getByRole('button', { name: 'Editar título e gênero', exact: true }));
+  await visible(page.getByRole('button', { name: 'Opções da obra', exact: true }));
 }
 async function newChapter(page, title) {
   await page.getByRole('button', { name: 'Criar primeiro capítulo', exact: true }).click();
@@ -66,31 +66,33 @@ async function back(page, count = 1) { for (let i = 0; i < count; i++) await pag
     await register(page, 'Admin N1', 'admin@n1.test', 'Administrador'); await login(page, 'admin@n1.test');
     await page.screenshot({ path: path.join(artifacts, '02-library-360.png'), fullPage: true });
     await newProject(page, 'Caderno ADMIN');
+    await page.getByRole('button', { name: 'Opções da obra', exact: true }).click();
     await page.getByRole('button', { name: 'Editar título e gênero', exact: true }).click();
     await page.getByLabel('Título da obra', { exact: true }).fill('Caderno revisado');
     await page.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
     await visible(page.getByRole('button', { name: 'Criar primeiro capítulo', exact: true }));
     await page.getByRole('tab', { name: 'Fichas', exact: true }).click();
-    await visible(page.getByText('Quem habita sua história?', { exact: true }));
+    await visible(page.getByText('Nenhuma ficha de personagem', { exact: true }));
     assert.equal(await page.getByText('Alaric Varen', { exact: true }).count(), 0);
     await page.getByRole('tab', { name: 'Bíblia', exact: true }).click();
-    await visible(page.getByText('Um mundo por descobrir', { exact: true }));
+    await visible(page.getByText('Nenhum registro na Bíblia', { exact: true }));
     await page.getByRole('tab', { name: 'Notas', exact: true }).click();
-    assert.equal(await page.getByLabel('Notas da obra', { exact: true }).inputValue(), '');
+    await visible(page.getByRole('heading', { name: 'Nenhuma anotação', exact: true }));
     await page.getByRole('tab', { name: 'Obra', exact: true }).click();
     await page.screenshot({ path: path.join(artifacts, '03-work-360.png'), fullPage: true });
     await newChapter(page, 'A primeira página');
     await page.getByLabel('Título do capítulo', { exact: true }).fill('A página revisada');
     await page.getByLabel('Conteúdo do capítulo', { exact: true }).fill('Uma história guardada neste dispositivo.');
+    await page.getByRole('button', { name: 'Status do capítulo: Rascunho', exact: true }).click();
     await page.getByRole('radio', { name: 'Em revisão', exact: true }).click();
     await page.getByRole('button', { name: 'Salvar capítulo', exact: true }).click();
     await visible(page.getByText('Salvo neste dispositivo', { exact: true }));
     await page.screenshot({ path: path.join(artifacts, '04-editor-360.png'), fullPage: true });
     await context.close(); page = await start();
     await visible(page.getByRole('heading', { name: 'Minhas obras', exact: true }));
-    await page.getByRole('button', { name: /Abrir obra Caderno revisado/ }).click();
-    await page.getByRole('tab', { name: 'Capítulos', exact: true }).click();
-    await page.getByRole('button', { name: /Abrir capítulo 1, A página revisada/ }).click();
+    await page.getByRole('button', { name: 'Continuar escrevendo', exact: true }).click();
+    await visible(page.getByLabel('Conteúdo do capítulo', { exact: true }));
+    assert.equal(await page.getByLabel('Título do capítulo', { exact: true }).inputValue(), 'A página revisada');
     assert.equal(await page.getByLabel('Conteúdo do capítulo', { exact: true }).inputValue(), 'Uma história guardada neste dispositivo.');
     // Confirma que título também participa do aviso de alterações não salvas.
     await page.getByLabel('Título do capítulo', { exact: true }).fill('Não guardar'); await back(page);
@@ -98,7 +100,8 @@ async function back(page, count = 1) { for (let i = 0; i < count; i++) await pag
     await back(page); await page.getByRole('button', { name: 'Descartar alterações e sair', exact: true }).click();
     await back(page, 2); await logout(page);
     await register(page, 'User N1', 'user@n1.test', 'Usuário'); await login(page, 'user@n1.test');
-    await visible(page.getByText('A primeira história é sua.', { exact: true }));
+    await visible(page.getByRole('heading', { name: 'Nenhuma obra na biblioteca', exact: true }));
+    assert.equal(await page.getByRole('button', { name: 'Continuar escrevendo', exact: true }).count(), 0);
     assert.equal(await page.getByRole('button', { name: /Abrir obra Caderno/ }).count(), 0);
     await newProject(page, 'Acervo USER'); await newChapter(page, 'Capítulo USER');
     await page.getByLabel('Conteúdo do capítulo', { exact: true }).fill('Texto exclusivo do USER.');
@@ -142,8 +145,9 @@ async function back(page, count = 1) { for (let i = 0; i < count; i++) await pag
     await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
     await page.getByRole('button', { name: 'Excluir capítulo', exact: true }).click();
     await page.getByRole('button', { name: 'Excluir capítulo', exact: true }).last().click();
-    await visible(page.getByText('Sua primeira página espera', { exact: true }));
+    await visible(page.getByRole('heading', { name: 'Nenhum capítulo', exact: true }));
     await back(page);
+    await page.getByRole('button', { name: 'Opções da obra', exact: true }).click();
     await page.getByRole('button', { name: 'Excluir obra', exact: true }).click();
     await page.getByRole('button', { name: 'Excluir obra', exact: true }).last().click();
     await visible(page.getByRole('heading', { name: 'Minhas obras', exact: true }));

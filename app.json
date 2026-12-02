@@ -15,7 +15,8 @@
       "bundleIdentifier": "com.atelie.prototype"
     },
     "plugins": [
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-secure-store"
     ]
   }
 }

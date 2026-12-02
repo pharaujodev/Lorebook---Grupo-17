@@ -3,13 +3,15 @@ export type ScreenName =
   | 'newProject'
   | 'editProject'
   | 'workHome'
+  | 'workChat'
   | 'chapters'
   | 'newChapter'
   | 'editor'
   | 'characters'
-  | 'characterDetail'
   | 'bible'
   | 'notes'
+  | 'migration'
+  | 'sync'
   | 'settings'
   | 'admin'
   | 'adminUserDetail';
@@ -29,11 +31,13 @@ export type ChapterStatus = typeof chapterStatuses[number];
 
 export type Chapter = {
   id: string;
+  syncKey?: string;
   number: number;
   title: string;
   status: ChapterStatus;
   words: number;
   content: string;
+  revision?: number;
 };
 
 export type Character = {

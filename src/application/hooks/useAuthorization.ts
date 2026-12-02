@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { useAuth } from '../contexts/AuthContext';
+import type { AuthUser } from '../../domain/auth/authTypes';
 import { canAccessAdminPanel, canWriteContent, ADMIN_ONLY_MESSAGE, SIGN_IN_REQUIRED_MESSAGE } from '../../domain/permissions/permissions';
 
 // Feedback do bloqueio fica na aplicação; a regra pura permanece em permissions.ts.
-export function useAuthorization() {
-  const { user } = useAuth();
+export function useAuthorization(user: AuthUser) {
   const [permissionMessage, setPermissionMessage] = useState('');
   const requireWrite = () => {
     const allowed = canWriteContent(user);

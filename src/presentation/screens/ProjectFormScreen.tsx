@@ -5,8 +5,8 @@ import { GENRE_MAX_LENGTH, ProjectInput, TITLE_MAX_LENGTH, validateTitle } from 
 import { Project } from '../../domain/types/content';
 import { theme } from '../../theme';
 
-type Props = { project?: Project; saving: boolean; error: string; onSave: (input: ProjectInput) => void; onCancel: () => void; onDirtyChange: (dirty: boolean) => void };
-export function ProjectFormScreen({ project, saving, error, onSave, onCancel, onDirtyChange }: Props) {
+type Props = { online?: boolean; project?: Project; saving: boolean; error: string; onSave: (input: ProjectInput) => void; onCancel: () => void; onDirtyChange: (dirty: boolean) => void };
+export function ProjectFormScreen({ online = false, project, saving, error, onSave, onCancel, onDirtyChange }: Props) {
   const [title, setTitle] = useState(project?.title ?? '');
   const [genre, setGenre] = useState(project?.genre ?? '');
   const [validation, setValidation] = useState('');
@@ -22,7 +22,7 @@ export function ProjectFormScreen({ project, saving, error, onSave, onCancel, on
       <View style={styles.sheet}>
         <Text style={styles.eyebrow}>{project ? 'DADOS DA OBRA' : 'UMA HISTÓRIA PARA CHAMAR DE SUA'}</Text>
         <Text style={styles.title}>{project ? 'Ajuste a capa.' : 'Tudo começa com um título.'}</Text>
-        <Text style={styles.help}>{project ? 'Título e gênero podem mudar conforme sua história cresce.' : 'Sua obra será guardada na sua biblioteca pessoal, neste dispositivo.'}</Text>
+        <Text style={styles.help}>{project ? 'Título e gênero podem mudar conforme sua história cresce.' : online ? 'Sua obra será guardada na sua biblioteca online.' : 'Sua obra será guardada na sua biblioteca pessoal, neste dispositivo.'}</Text>
         <AppField label="Título da obra" value={title} onChangeText={setTitle} maxLength={TITLE_MAX_LENGTH} editable={!saving} placeholder="Ex.: Um mapa para o amanhã" hint={`${title.length}/${TITLE_MAX_LENGTH} caracteres · obrigatório`} />
         <AppField label="Gênero (opcional)" value={genre} onChangeText={setGenre} maxLength={GENRE_MAX_LENGTH} editable={!saving} placeholder="Ex.: Fantasia, conto, romance" returnKeyType="done" onSubmitEditing={submit} />
         {validation || error ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{validation || error}</Text> : null}

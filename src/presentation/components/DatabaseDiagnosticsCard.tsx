@@ -1,15 +1,12 @@
 import React, { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { SQLiteDatabase } from 'expo-sqlite';
-import type { DatabaseDiagnostics } from '../../domain/types/admin';
-import { getDatabaseDiagnostics } from '../../data/repositories/diagnosticsRepository';
+import type { AdminStore, DatabaseDiagnostics } from '../../domain/types/admin';
 import { AuthButton } from './AuthForm';
 import { theme } from '../../theme';
-import { useAuth } from '../../application/contexts/AuthContext';
+import type { AuthUser } from '../../domain/auth/authTypes';
 import { canAccessDatabaseDiagnostics, PermissionError, ADMIN_ONLY_MESSAGE } from '../../domain/permissions/permissions';
 
-export function DatabaseDiagnosticsCard({ db }: { db: SQLiteDatabase }) {
-  const { user } = useAuth();
+export function DatabaseDiagnosticsCard({ store, user, online = false }: { store: AdminStore; user: AuthUser; online?: boolean }) {
   const [result, setResult] = useState<DatabaseDiagnostics | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -19,13 +16,13 @@ export function DatabaseDiagnosticsCard({ db }: { db: SQLiteDatabase }) {
     if (busy.current) return;
     busy.current = true;
     setLoading(true); setError(''); setResult(null);
-    try { setResult(await getDatabaseDiagnostics(db, user)); }
-    catch (failure) { setError(failure instanceof PermissionError ? failure.message : 'Não foi possível verificar o banco local. Tente novamente.'); }
+    try { setResult(await store.getDiagnostics()); }
+    catch (failure) { setError(failure instanceof PermissionError ? failure.message : 'Não foi possível verificar o banco. Tente novamente.'); }
     finally { busy.current = false; setLoading(false); }
   };
   if (!canAccessDatabaseDiagnostics(user)) return <Text accessibilityRole="alert" style={styles.error}>{ADMIN_ONLY_MESSAGE}</Text>;
   return <View style={styles.card}>
-    <Text accessibilityRole="header" style={styles.title}>Banco local</Text>
+    <Text accessibilityRole="header" style={styles.title}>{online ? 'Banco online' : 'Banco local'}</Text>
     <View accessibilityLiveRegion="polite">
       <Text style={styles.text}>Status: {loading ? 'Verificando...' : error ? 'Falha na consulta' : result ? 'Conectado' : 'Não verificado'}</Text>
       {result ? <>

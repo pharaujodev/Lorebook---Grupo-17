@@ -3,9 +3,12 @@ import { workspaces } from '../../data/mock';
 import { countWords } from '../../domain/validation/chapterDraft';
 import { USER_ROLES } from '../../domain/auth/authTypes';
 
-const DATABASE_VERSION = 5;
+import type { PlanningEntry } from '../../domain/planning/planning';
+import { createSyncSchema } from './syncSchema';
 
-export async function initializeDatabase(db: SQLiteDatabase) {
+const DATABASE_VERSION = 8;
+
+export async function initializeDatabase(db: SQLiteDatabase, seedExamples = true) {
   await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
 
   const versionRow = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
@@ -41,7 +44,7 @@ export async function initializeDatabase(db: SQLiteDatabase) {
 
         CREATE INDEX IF NOT EXISTS idx_chapters_project_id ON chapters(project_id);
       `);
-      await seedPrototypeData(db);
+      if (seedExamples) await seedPrototypeData(db);
     }
 
     if (currentVersion < 2) {
@@ -115,6 +118,24 @@ export async function initializeDatabase(db: SQLiteDatabase) {
         CREATE TRIGGER IF NOT EXISTS projects_require_owner_update BEFORE UPDATE OF owner_user_id ON projects
           WHEN NEW.owner_user_id IS NULL BEGIN SELECT RAISE(ABORT, 'Obra requer proprietário'); END;
       `);
+    }
+    if (currentVersion < 7) await createSyncSchema(db);
+    if (currentVersion < 8) {
+      const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(projects)');
+      if (!columns.some(({ name }) => name === 'planning')) {
+        await db.execAsync("ALTER TABLE projects ADD COLUMN planning TEXT NOT NULL DEFAULT '[]';");
+        for (const workspace of workspaces) {
+          const entries: PlanningEntry[] = [
+            ...workspace.characters.map(({ id, name, summary, ...fields }): PlanningEntry =>
+              ({ id, kind: 'character', title: name, text: summary, ...fields })),
+            ...workspace.bibleEntries.map((entry): PlanningEntry => ({ ...entry, kind: 'canon' })),
+          ];
+          if (workspace.notes.trim()) entries.push({
+            id: `demo-notes-${workspace.project.id}`, kind: 'note', title: 'Anotações da obra', text: workspace.notes,
+          });
+          await db.runAsync('UPDATE projects SET planning = ? WHERE id = ?', JSON.stringify(entries), workspace.project.id);
+        }
+      }
     }
     if (currentVersion < DATABASE_VERSION) {
       await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION};`);

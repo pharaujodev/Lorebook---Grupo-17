@@ -1,13 +1,12 @@
 import { useRef, useState } from 'react';
-import type { SQLiteDatabase } from 'expo-sqlite';
-import { useAuth } from '../contexts/AuthContext';
-import { canEditProject, PermissionError } from '../../domain/permissions/permissions';
-import { getProjectForUser } from '../../data/repositories/contentRepository';
+import type { AuthUser } from '../../domain/auth/authTypes';
+import { canEditProject } from '../../domain/permissions/permissions';
 import type { Project } from '../../domain/types/content';
+import type { ContentStore } from '../../domain/types/contentStore';
+import { contentError } from '../../domain/validation/contentValidation';
 
 // Estado do contexto de obra + feedback; App apenas coordena a navegação.
-export function useProjectAccess(db: SQLiteDatabase) {
-  const { user } = useAuth();
+export function useProjectAccess(store: ContentStore, user: AuthUser) {
   const [project, setProject] = useState<Project | null>(null);
   const [opening, setOpening] = useState(false);
   const [accessError, setAccessError] = useState('');
@@ -16,12 +15,12 @@ export function useProjectAccess(db: SQLiteDatabase) {
     const current = ++request.current;
     setOpening(true); setAccessError('');
     try {
-      const result = await getProjectForUser(db, id, user);
+      const result = await store.getProject(id);
       if (current !== request.current) return null;
       setProject(result);
       return result;
     } catch (failure) {
-      if (current === request.current) setAccessError(failure instanceof PermissionError ? failure.message : 'Não foi possível abrir esta obra. Tente novamente.');
+      if (current === request.current) setAccessError(contentError(failure, 'Não foi possível abrir esta obra. Tente novamente.'));
       return null;
     } finally { if (current === request.current) setOpening(false); }
   };

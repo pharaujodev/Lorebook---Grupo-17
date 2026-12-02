@@ -5,7 +5,7 @@ import { RegisterScreen } from '../screens/RegisterScreen';
 import { useAuth } from '../../application/contexts/AuthContext';
 import { AuthError, LoginInput, RegisterInput, roleLabels } from '../../domain/auth/authTypes';
 
-export function AuthFlow() {
+export function AuthFlow({ onOnlineLogin }: { onOnlineLogin?: () => void }) {
   const { login, register, isSubmitting } = useAuth();
   const [screen, setScreen] = useState<'login' | 'register'>('login');
   const [error, setError] = useState('');
@@ -39,6 +39,7 @@ export function AuthFlow() {
     } catch (failure) { setError(failure instanceof AuthError ? failure.message : 'Não foi possível criar sua conta. Tente novamente.'); }
   };
   return screen === 'login'
-    ? <LoginScreen initialEmail={email} error={error} success={success} submitting={isSubmitting} onLogin={handleLogin} onRegister={() => changeScreen('register')} />
+    ? <LoginScreen initialEmail={email} error={error} success={success} submitting={isSubmitting} onLogin={handleLogin}
+      onRegister={() => changeScreen('register')} onOnlineLogin={onOnlineLogin} />
     : <RegisterScreen error={error} submitting={isSubmitting} onRegister={handleRegister} onLogin={() => changeScreen('login')} />;
 }

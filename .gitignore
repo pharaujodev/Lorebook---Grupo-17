@@ -7,3 +7,6 @@ web-build/
 .env
 .env.*
 !.env.example
+
+# Configuração local do servidor
+backend.env

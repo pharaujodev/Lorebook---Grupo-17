@@ -8,24 +8,27 @@ type Props = {
   canGoBack?: boolean;
   onBack?: () => void;
   rightLabel?: string;
+  rightAccessibilityLabel?: string;
   onRightPress?: () => void;
 };
 
-export function ScreenHeader({ title, subtitle, canGoBack, onBack, rightLabel, onRightPress }: Props) {
+export function ScreenHeader({ title, subtitle, canGoBack, onBack, rightLabel, rightAccessibilityLabel, onRightPress }: Props) {
   return (
     <View style={styles.root}>
       <View style={styles.row}>
         {canGoBack ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Voltar" onPress={onBack} style={styles.backButton}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Voltar" onPress={onBack}
+            style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
             <Text style={styles.backText}>‹</Text>
           </Pressable>
         ) : null}
         <View style={styles.titleWrap}>
-          <Text style={styles.title}>{title}</Text>
-          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+          <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+          {subtitle ? <Text numberOfLines={1} style={styles.subtitle}>{subtitle}</Text> : null}
         </View>
         {rightLabel ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Configurações" onPress={onRightPress} style={styles.rightButton}>
+          <Pressable accessibilityRole="button" accessibilityLabel={rightAccessibilityLabel ?? rightLabel}
+            onPress={onRightPress} style={({ pressed }) => [styles.rightButton, pressed && styles.pressed]}>
             <Text style={styles.rightText}>{rightLabel}</Text>
           </Pressable>
         ) : null}
@@ -35,13 +38,20 @@ export function ScreenHeader({ title, subtitle, canGoBack, onBack, rightLabel, o
 }
 
 const styles = StyleSheet.create({
-  root: { paddingHorizontal: theme.layout.page, paddingTop: theme.spacing.md, paddingBottom: theme.spacing.lg, borderBottomWidth: 1, borderColor: theme.colors.border },
-  row: { flexDirection: 'row', alignItems: 'center' },
-  backButton: { width: 44, height: 44, borderRadius: 12, backgroundColor: theme.colors.surfaceMuted, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
-  backText: { fontSize: 30, lineHeight: 31, color: theme.colors.primary },
-  titleWrap: { flex: 1 },
-  title: { fontSize: 24, fontFamily: theme.font.editorial, color: theme.colors.text },
-  subtitle: { marginTop: 3, fontSize: 13, color: theme.colors.textMuted },
-  rightButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 8, backgroundColor: theme.colors.primarySoft, borderRadius: 12 },
-  rightText: { color: theme.colors.primary, fontWeight: '700' }
+  root: { backgroundColor: theme.colors.navigation, borderBottomWidth: 1, borderColor: theme.colors.navigationBorder },
+  row: {
+    flexDirection: 'row', alignItems: 'center', minHeight: 64, gap: 10,
+    paddingHorizontal: theme.layout.page, paddingVertical: 7, alignSelf: 'center', width: '100%', maxWidth: theme.layout.workspaceWidth,
+  },
+  backButton: { width: 48, height: 48, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  backText: { fontSize: 31, lineHeight: 34, color: theme.colors.copper },
+  titleWrap: { flex: 1, minWidth: 0 },
+  title: { fontSize: 24, fontFamily: theme.font.editorial, color: theme.colors.onNavigation },
+  subtitle: { marginTop: 1, fontSize: 12, color: theme.colors.onNavigationMuted },
+  rightButton: {
+    minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 13,
+    borderRadius: 9, borderWidth: 1, borderColor: theme.colors.navigationBorder,
+  },
+  rightText: { color: theme.colors.onNavigation, fontWeight: '700' },
+  pressed: { backgroundColor: theme.colors.navigationBorder },
 });

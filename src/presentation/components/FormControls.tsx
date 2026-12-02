@@ -1,20 +1,22 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, TextInputProps, View, type StyleProp, type ViewStyle } from 'react-native';
 import { theme } from '../../theme';
 
-export function AppButton({ label, onPress, disabled, busy, secondary = false, danger = false }: {
-  label: string; onPress: () => void; disabled?: boolean; busy?: boolean; secondary?: boolean; danger?: boolean;
+export function AppButton({ label, onPress, disabled, busy, secondary = false, danger = false, style }: {
+  label: string; onPress: () => void; disabled?: boolean; busy?: boolean; secondary?: boolean; danger?: boolean; style?: StyleProp<ViewStyle>;
 }) {
   const blocked = !!disabled || !!busy;
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: blocked, busy: !!busy }}
-    disabled={blocked} onPress={onPress} style={({ pressed }) => [styles.button, secondary && styles.secondary, danger && styles.danger, (blocked || pressed) && styles.disabled]}>
+    disabled={blocked} onPress={onPress} style={({ pressed }) => [styles.button, secondary && styles.secondary, danger && styles.danger, (blocked || pressed) && styles.disabled, style]}>
     {busy ? <ActivityIndicator color={secondary && !danger ? theme.colors.primary : theme.colors.white} /> : null}
     <Text style={[styles.buttonText, secondary && !danger && styles.secondaryText]}>{label}</Text>
   </Pressable>;
 }
-export function AppField({ label, hint, ...props }: TextInputProps & { label: string; hint?: string }) {
-  return <View style={styles.field}>
-    <Text style={styles.label}>{label}</Text>
+export function AppField({ label, hint, hideLabel = false, containerStyle, ...props }: TextInputProps & {
+  label: string; hint?: string; hideLabel?: boolean; containerStyle?: StyleProp<ViewStyle>;
+}) {
+  return <View style={[styles.field, containerStyle]}>
+    {!hideLabel ? <Text style={styles.label}>{label}</Text> : null}
     <TextInput accessibilityLabel={label} accessibilityHint={hint} placeholderTextColor={theme.colors.textMuted} {...props}
       style={[styles.input, props.editable === false && styles.disabled, props.style]} />
     {hint ? <Text style={styles.hint}>{hint}</Text> : null}

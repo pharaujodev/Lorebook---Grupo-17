@@ -64,13 +64,18 @@ export async function getProjectForUser(db: SQLiteDatabase, projectId: string, a
 }
 
 // RN-11: proprietário sempre vem da conta autenticada, inclusive para ADMIN.
-export async function createProject(db: SQLiteDatabase, actor: AuthUser | null, input: ProjectInput): Promise<Project> {
+export async function createProject(db: SQLiteDatabase, actor: AuthUser | null, input: ProjectInput, syncAccountId?: string): Promise<Project> {
   const values = normalizeProject(input);
   return inTransaction(db, async () => {
     const user = await requireActiveUser(db, actor);
     const id = Crypto.randomUUID();
     await db.runAsync('INSERT INTO projects (id, owner_user_id, title, genre, updated_at) VALUES (?, ?, ?, ?, ?)',
       id, user.id, values.title, values.genre, new Date().toISOString());
+    if (syncAccountId) {
+      if (syncAccountId !== user.id) throw new PermissionError('A conta não pode enviar esta obra.');
+      await db.runAsync('INSERT INTO sync_links (local_id, owner_id, account_id, remote_id, generation) VALUES (?, ?, ?, ?, 1)',
+        id, user.id, syncAccountId, id);
+    }
     return getProjectForUser(db, id, user);
   });
 }
@@ -96,16 +101,17 @@ export async function deleteProject(db: SQLiteDatabase, actor: AuthUser | null, 
 
 export async function listChapters(db: SQLiteDatabase, projectId: string, actor: AuthUser | null): Promise<Chapter[]> {
   await getProjectForUser(db, projectId, actor);
-  const rows = await db.getAllAsync<ChapterRow>(
-    `SELECT id, number, title, status, words, content
+  const rows = await db.getAllAsync<ChapterRow & { syncKey: string | null }>(
+    `SELECT id, number, title, status, words, content, sync_key AS syncKey
      FROM chapters
      WHERE project_id = ?
      ORDER BY number ASC`,
     projectId
   );
 
-  return rows.map((row: ChapterRow) => ({
+  return rows.map((row) => ({
     id: row.id,
+    ...(row.syncKey ? { syncKey: row.syncKey } : {}),
     number: row.number,
     title: row.title,
     status: row.status,
