@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, type TextStyle, View,
+  Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, type TextStyle, View,
 } from 'react-native';
 import { useEditorAction, type EditorAiApi } from '../../application/hooks/useEditorAction';
 import { useTextExport } from '../../application/hooks/useTextExport';
@@ -13,6 +13,8 @@ import { formatManuscript, readManuscript, type ManuscriptCommand, type Manuscri
 import { theme } from '../../theme';
 import { editorColors, outlineColors } from '../editorPalette';
 import { AiUndoBar, EditorAiPanels } from '../components/EditorAiPanels';
+import { CaretProbe, useCaretFollow } from '../components/CaretFollow';
+import { useKeyboardVisible } from '../../application/hooks/useKeyboardVisible';
 
 export const EDITOR_WIDE_MIN_WIDTH = 1000;
 export const editorBackground = '#19161D';
@@ -136,6 +138,8 @@ export function EditorScreen({
   const selection = useRef<ManuscriptSelection>({ start: 0, end: 0 });
   const input = useRef<TextInput>(null);
   const assistant = useEditorAction(ai?.api, ai?.projectId);
+  const keyboardVisible = useKeyboardVisible();
+  const caret = useCaretFollow(wide ? 34 : 31);
   const exporter = useTextExport();
   const editingPreview = previewChapter === chapter.id;
   const titleLines = title.includes('\n') || title.length > (wide ? 44 : 23) ? 2 : 1;
@@ -146,6 +150,8 @@ export function EditorScreen({
   const editable = !readOnly && canEditChapter(user);
   const busy = saveState === 'saving' || receivingUpdate;
   const focusMode = wide && focusedLayout;
+  // No celular, com o teclado aberto, fica na tela só o que ajuda a escrever.
+  const writingOnPhone = !wide && keyboardVisible && documentFocused;
   const showOutline = outlineOpen && !focusMode;
   const showWriting = wide || !showOutline;
   const saveDisabled = saveState === 'saved' || busy;
@@ -162,6 +168,14 @@ export function EditorScreen({
     setStatusMenuOpen(false);
     assistant.close();
   }, [chapter.id, assistant.close]);
+
+  useEffect(() => {
+    if (!keyboardVisible || !documentFocused) return;
+    const wait = setTimeout(() => caret.reveal(content, selection.current.end), 120);
+    return () => clearTimeout(wait);
+    // Só ao abrir o teclado; durante a digitação quem chama é onChangeText e onSelectionChange.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keyboardVisible, documentFocused]);
 
   useEffect(() => {
     if (!restoredSelection) return;
@@ -187,9 +201,9 @@ export function EditorScreen({
   };
 
   return (
-    <KeyboardAvoidingView style={[styles.root, wide && styles.rootWide]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={[styles.root, wide && styles.rootWide]}>
       <View style={[styles.shell, wide && styles.shellWide]}>
-        <View style={styles.topBar}>
+        {!writingOnPhone ? <View style={styles.topBar}>
           <Pressable accessibilityRole="button" accessibilityLabel="Voltar" onPress={onBack} disabled={busy}
             style={({ pressed }) => [styles.back, pressed && styles.controlActive]}>
             <Text style={styles.backText}>‹</Text>
@@ -212,7 +226,7 @@ export function EditorScreen({
               text={focusMode ? 'Sair do foco' : 'Modo foco'} pressedState={focusMode}
               onPress={() => setFocusedLayout((enabled) => !enabled)} />
           ) : null}
-        </View>
+        </View> : null}
 
         {showWriting ? (
           <View style={styles.toolbar}>
@@ -236,7 +250,7 @@ export function EditorScreen({
             </View>
           </View>
         ) : null}
-        {showWriting && statusMenuOpen ? (
+        {showWriting && statusMenuOpen && !writingOnPhone ? (
           <View accessibilityLabel="Status do capítulo" accessibilityRole="radiogroup" style={styles.statusOptions}>
             {chapterStatuses.map((option) => (
               <Pressable key={option} accessibilityRole="radio" accessibilityLabel={statusLabel(option)}
@@ -254,10 +268,11 @@ export function EditorScreen({
             <ChapterOutline chapters={chapters} currentId={chapter.id} wide={wide} editable={editable} busy={busy}
               onOpen={onOpenChapter} onCreate={onCreateChapter} />
           ) : null}
-          <ScrollView key={chapter.id} style={[styles.desk, !showWriting && styles.deskHidden]}
+          <ScrollView key={chapter.id} ref={caret.scrollRef} style={[styles.desk, !showWriting && styles.deskHidden]}
             contentContainerStyle={[styles.deskContent, wide && styles.deskContentWide]}
-            keyboardShouldPersistTaps="handled">
-            <View style={styles.paper}>
+            keyboardShouldPersistTaps="handled" onLayout={caret.onViewportLayout}
+            onScroll={caret.onScroll} scrollEventThrottle={32}>
+            <View style={styles.paper} onLayout={caret.onPaperLayout}>
               <Text style={styles.folioText}>Capítulo {chapterNumber(chapter.number)}</Text>
               {editingPreview ? (
                 <Text accessibilityRole="header" style={[styles.title, wide && styles.titleWide]}>{title}</Text>
@@ -281,16 +296,22 @@ export function EditorScreen({
                   )) : 'Este capítulo está vazio.'}
                 </Text>
               ) : (
-                <TextInput ref={input} accessibilityLabel="Conteúdo do capítulo" value={content} onChangeText={onChangeContent}
+                <TextInput ref={input} accessibilityLabel="Conteúdo do capítulo" value={content}
+                  onChangeText={(text) => { onChangeContent(text); caret.reveal(text, selection.current.end + text.length - content.length); }}
                   editable={editable && !busy} multiline textAlignVertical="top" selection={restoredSelection}
+                  onLayout={caret.onInputLayout}
                   onSelectionChange={(event) => {
-                    if (!restoredSelection) selection.current = event.nativeEvent.selection;
+                    if (restoredSelection) return;
+                    selection.current = event.nativeEvent.selection;
+                    if (documentFocused) caret.reveal(content, event.nativeEvent.selection.end);
                   }}
                   onFocus={() => updateFocus(true)} onBlur={() => updateFocus(false)}
                   placeholder="Comece a escrever seu capítulo…" placeholderTextColor={editorColors.muted}
                   selectionColor={editorColors.selection} underlineColorAndroid="transparent"
                   style={[styles.manuscript, wide && styles.manuscriptWide, quietWebField]} />
               )}
+              <CaretProbe probe={caret.probe} onLayout={caret.onProbeLayout}
+                style={[styles.manuscript, wide && styles.manuscriptWide]} />
               {editable && !editingPreview ? (
                 <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={onDelete}
                   style={({ pressed }) => [styles.deleteChapter, pressed && styles.controlActive]}>
@@ -322,7 +343,7 @@ export function EditorScreen({
         </View>
       </View>
       <EditorAiPanels assistant={assistant} content={content} chapterTitle={title} onApply={applyAiEdit} />
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

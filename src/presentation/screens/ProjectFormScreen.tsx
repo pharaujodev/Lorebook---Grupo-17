@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AppButton, AppField } from '../components/FormControls';
 import { GENRE_MAX_LENGTH, ProjectInput, TITLE_MAX_LENGTH, validateTitle } from '../../domain/validation/contentValidation';
 import { Project } from '../../domain/types/content';
@@ -17,7 +17,7 @@ export function ProjectFormScreen({ online = false, project, saving, error, onSa
     setValidation(message ?? '');
     if (!message) onSave({ title, genre });
   };
-  return <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  return <View style={styles.root}>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={styles.sheet}>
         <Text style={styles.eyebrow}>{project ? 'DADOS DA OBRA' : 'UMA HISTÓRIA PARA CHAMAR DE SUA'}</Text>
@@ -30,7 +30,7 @@ export function ProjectFormScreen({ online = false, project, saving, error, onSa
         <AppButton label="Cancelar" secondary disabled={saving} onPress={onCancel} />
       </View>
     </ScrollView>
-  </KeyboardAvoidingView>;
+  </View>;
 }
 const styles = StyleSheet.create({
   root: { flex: 1 }, content: { padding: theme.layout.page, paddingBottom: theme.spacing.xxl },

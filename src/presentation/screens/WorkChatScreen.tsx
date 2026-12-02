@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet,
+  ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet,
   Switch, Text, TextInput, useWindowDimensions, View,
 } from 'react-native';
 import { useCreditFlow } from '../../application/contexts/CreditFlowContext';
@@ -15,6 +15,8 @@ import { theme } from '../../theme';
 import { ChatAttachmentFields } from '../components/ChatAttachmentFields';
 import { ChatCreditStatement } from '../components/CreditHistory';
 import { AppButton } from '../components/FormControls';
+import { KeyboardAvoider } from '../components/KeyboardAvoider';
+import { useKeyboardVisible } from '../../application/hooks/useKeyboardVisible';
 
 const suggestions = [
   { label: 'Pensar numa cena', prompt: 'Me ajude a pensar em três maneiras de começar uma cena com tensão crescente.' },
@@ -39,6 +41,15 @@ export function WorkChatScreen({ api, walletApi, projectId, localId, planning, o
   const followLatest = useRef(true);
   const composer = useRef<TextInput>(null);
   const lastTurn = chat.view?.turns.at(-1)?.id;
+  const keyboardVisible = useKeyboardVisible();
+  // No celular, com o teclado aberto, a conversa ocupa o espaço: só a caixa de texto e o botão ficam embaixo.
+  const typing = !wide && keyboardVisible;
+
+  useEffect(() => {
+    if (!typing || !followLatest.current) return;
+    const wait = setTimeout(() => list.current?.scrollToEnd({ animated: true }), 120);
+    return () => clearTimeout(wait);
+  }, [typing]);
 
   useEffect(() => {
     if (!followLatest.current || (!lastTurn && !chat.sending)) return;
@@ -67,17 +78,17 @@ export function WorkChatScreen({ api, walletApi, projectId, localId, planning, o
     onConfirm: chat.clear,
   });
 
-  return <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  return <View style={styles.root}>
     <View style={[styles.layout, wide && styles.layoutWide]}>
       <View style={[styles.conversation, wide && styles.conversationWide]}>
-        <View style={[styles.header, wide && styles.headerWide]}>
+        {!typing ? <View style={[styles.header, wide && styles.headerWide]}>
           <Text accessibilityRole="header" style={styles.sectionTitle}>Conversa</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Abrir extrato de créditos" onPress={() => creditFlow ? creditFlow.openCreditWallet() : setDialog('credits')}
             style={({ pressed }) => [styles.wallet, pressed && styles.pressed]}>
             <Text style={styles.controlText}>{chat.view ? chat.view.balance.toLocaleString('pt-BR') : '–'} {chat.view?.balance === 1 ? 'crédito' : 'créditos'}</Text>
             <Text style={styles.small}>Extrato</Text>
           </Pressable>
-        </View>
+        </View> : null}
         <ScrollView ref={list} keyboardShouldPersistTaps="handled" style={styles.messagesScroll}
           scrollEventThrottle={32} onScroll={({ nativeEvent }) => {
             const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
@@ -142,27 +153,29 @@ export function WorkChatScreen({ api, walletApi, projectId, localId, planning, o
             <Text style={styles.small}>Peça créditos ao administrador para começar.</Text>
             <Pressable accessibilityRole="button" onPress={() => { void chat.refresh(); }} style={styles.link}><Text style={styles.controlText}>Atualizar saldo</Text></Pressable>
           </View> : null}
-          <TextInput ref={composer} accessibilityLabel="Mensagem para o assistente"
-            value={question} onChangeText={setQuestion} editable={!locked} maxLength={MAX_CHAT_QUESTION}
-            placeholder="Escreva sua pergunta…" placeholderTextColor={theme.colors.textMuted}
-            multiline style={styles.input} textAlignVertical="top" />
-          <View style={styles.searchSetting}>
-            <Text style={styles.controlText}>Buscar na obra</Text>
-            <Switch accessibilityLabel="Buscar na obra" value={searchWork} onValueChange={setSearchWork}
-              disabled={locked} trackColor={{ true: theme.colors.primary }} />
-          </View>
-          <View style={styles.composerActions}>
+          {!typing ? <View style={styles.options}>
+            <View style={styles.searchSetting}>
+              <Text style={styles.controlText}>Buscar na obra</Text>
+              <Switch accessibilityLabel="Buscar na obra" value={searchWork} onValueChange={setSearchWork}
+                disabled={locked} trackColor={{ true: theme.colors.primary }} />
+            </View>
             {!wide ? <Pressable accessibilityRole="button" onPress={() => setDialog('context')} style={styles.link}>
               <Text style={styles.controlText}>{contextCount ? 'Contexto (' + contextCount + ')' : 'Anexar contexto'}</Text>
             </Pressable> : <Text style={styles.small}>{contextCount ? contextCount + (contextCount === 1 ? ' item anexado' : ' itens anexados') : 'Sem anexos'}</Text>}
-            <AppButton label={chat.retry ? 'Recuperar envio' : 'Enviar · ' + price + ' crédito'}
+          </View> : null}
+          <View style={styles.inputRow}>
+            <TextInput ref={composer} accessibilityLabel="Mensagem para o assistente"
+              value={question} onChangeText={setQuestion} editable={!locked} maxLength={MAX_CHAT_QUESTION}
+              placeholder="Escreva sua pergunta…" placeholderTextColor={theme.colors.textMuted}
+              multiline style={styles.input} textAlignVertical="top" />
+            <AppButton label={chat.retry ? 'Recuperar' : 'Enviar'}
               style={styles.send} busy={chat.busy} disabled={!canSend} onPress={() => void send()} />
           </View>
-          <Text style={contextTooLong ? styles.error : styles.small}>
-            {contextTooLong ? 'O contexto excede o limite.' : searchWork
+          {contextTooLong ? <Text style={styles.error}>O contexto excede o limite.</Text> : !typing ? <Text style={styles.small}>
+            {price} {price === 1 ? 'crédito' : 'créditos'} por mensagem. {searchWork
               ? 'Em consultas à obra, a conexão externa recebe a pergunta, os trechos encontrados e seus anexos. Em conversas, recebe também o histórico recente.'
               : 'A conexão externa recebe sua mensagem, os anexos e parte da conversa recente.'}
-          </Text>
+          </Text> : null}
         </View> : null}
       </View>
       {wide ? <View style={styles.sidebar}>
@@ -173,7 +186,7 @@ export function WorkChatScreen({ api, walletApi, projectId, localId, planning, o
       </View> : null}
     </View>
     {dialog ? <Modal visible transparent animationType="fade" onRequestClose={() => setDialog(null)}>
-      <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoider style={styles.overlay}>
         <View style={styles.dialog} accessibilityViewIsModal>
           <View style={styles.dialogHeader}>
             <Text accessibilityRole="header" style={styles.sectionTitle}>{dialog === 'credits' ? 'Extrato de créditos' : 'Contexto da mensagem'}</Text>
@@ -186,9 +199,9 @@ export function WorkChatScreen({ api, walletApi, projectId, localId, planning, o
             </Pressable> : null}
           </ChatAttachmentFields> : <ChatCreditStatement api={walletApi} />}
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
     </Modal> : null}
-  </KeyboardAvoidingView>;
+  </View>;
 }
 
 const paper = '#FBF8F2';
@@ -229,10 +242,11 @@ const styles = StyleSheet.create({
   italic: { fontStyle: 'italic' },
   composer: { padding: 12, paddingTop: 9, gap: 6, borderTopWidth: 1, borderColor: theme.colors.border, backgroundColor: paper },
   composerWide: { paddingHorizontal: 24, paddingBottom: 15 },
-  input: { color: theme.colors.text, backgroundColor: theme.colors.surface, borderColor: theme.colors.border,
-    borderWidth: 1, borderRadius: 10, minHeight: 53, maxHeight: 104, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
-  composerActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 5 },
-  send: { marginTop: 0, paddingHorizontal: 14 },
+  input: { flex: 1, color: theme.colors.text, backgroundColor: theme.colors.surface, borderColor: theme.colors.border,
+    borderWidth: 1, borderRadius: 22, minHeight: 48, maxHeight: 132, paddingHorizontal: 16, paddingVertical: 12, fontSize: 16 },
+  inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  options: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12 },
+  send: { marginTop: 0, paddingHorizontal: 18, minHeight: 48, borderRadius: 24 },
   small: { color: theme.colors.textMuted, fontSize: 13, lineHeight: 19, flexShrink: 1 },
   status: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 5 },
   error: { color: theme.colors.danger, fontSize: 13, lineHeight: 19 },

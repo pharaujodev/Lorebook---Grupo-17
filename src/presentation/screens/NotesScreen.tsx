@@ -1,5 +1,5 @@
 import React from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { theme } from '../../theme';
 import { useAuth } from '../../application/contexts/AuthContext';
 import { canWriteContent } from '../../domain/permissions/permissions';
@@ -14,7 +14,7 @@ export function NotesScreen({ readOnly = false, notes, onChangeNotes }: Props) {
   const { user } = useAuth();
   const canEdit = !readOnly && canWriteContent(user);
   return (
-    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={styles.root}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
       <View style={styles.banner}>
         <Text style={styles.bannerTitle}>Espaço de planejamento</Text>
@@ -25,7 +25,7 @@ export function NotesScreen({ readOnly = false, notes, onChangeNotes }: Props) {
       {!notes.trim() ? <Text style={styles.empty}>Nenhuma nota por enquanto. {canEdit ? 'Registre uma ideia abaixo.' : 'Esta obra ainda não tem notas demonstrativas.'}</Text> : null}
       <TextInput accessibilityLabel="Notas da obra" editable={canEdit} placeholder="Uma ideia, uma pergunta, uma cena… Sua próxima descoberta pode começar aqui." placeholderTextColor={theme.colors.textMuted} multiline value={notes} onChangeText={onChangeNotes} textAlignVertical="top" style={styles.input} />
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

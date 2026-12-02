@@ -3,6 +3,7 @@ import { BackHandler, Platform, StyleSheet, Text, useWindowDimensions, View } fr
 import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomNav } from './components/BottomNav';
+import { KeyboardAvoider } from './components/KeyboardAvoider';
 import { FeedbackState } from './components/FeedbackState';
 import { ScreenHeader } from './components/ScreenHeader';
 import { UnsavedChangesModal } from './components/UnsavedChangesModal';
@@ -37,6 +38,7 @@ import { canAccessAdminPanel } from '../domain/permissions/permissions';
 import type { AdminStore } from '../domain/types/admin';
 import type { ContentStore } from '../domain/types/contentStore';
 import { OnlineSettingsScreen } from './screens/OnlineSettingsScreen';
+import { useKeyboardVisible } from '../application/hooks/useKeyboardVisible';
 
 type WorkTab = 'home' | 'chapters' | 'characters' | 'bible' | 'notes';
 type EditorDestination = { screen: ScreenName } | { chapterId: string };
@@ -306,6 +308,7 @@ export function Workspace({ user, store, adminStore, sync, onSignOut, planningSt
 
   const editorSaveState = manuscript.busy ? 'saving' : manuscript.saveError ? 'error' : manuscript.dirty ? 'dirty' : 'saved';
   const writing = screen === 'editor' && !!manuscript.selected;
+  const keyboardVisible = useKeyboardVisible();
 
   useEffect(() => {
     if (Platform.OS !== 'web' || !(manuscript.dirty || formDirty)) return;
@@ -317,7 +320,7 @@ export function Workspace({ user, store, adminStore, sync, onSignOut, planningSt
   return (
     <SafeAreaView style={[styles.safe, writing && styles.writing]}>
       <ExpoStatusBar style="light" />
-      <View style={styles.app}>
+      <KeyboardAvoider style={styles.app}>
         {opening ? <Text accessibilityLiveRegion="polite" style={styles.permission}>Abrindo obra...</Text> : null}
         {accessError ? <Text accessibilityRole="alert" style={styles.permission}>{accessError}</Text> : null}
         {permissionMessage ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.permission}>{permissionMessage}</Text> : null}
@@ -462,10 +465,10 @@ export function Workspace({ user, store, adminStore, sync, onSignOut, planningSt
                 userId={adminUserId} onBack={() => navigate('admin')} /> : null}
             </View>
 
-            {activeTab && screen !== 'settings' && screen !== 'editor' && screen !== 'newChapter' && screen !== 'editProject' ? <BottomNav active={activeTab} onChange={handleTab} /> : null}
+            {activeTab && !keyboardVisible && screen !== 'settings' && screen !== 'editor' && screen !== 'newChapter' && screen !== 'editProject' ? <BottomNav active={activeTab} onChange={handleTab} /> : null}
           </>
         ) : <FeedbackState kind="error" title="Obra indisponível" message="Selecione uma obra da sua conta para continuar." actionLabel="Ver obras" onAction={() => setScreen('projects')} />}
-      </View>
+      </KeyboardAvoider>
       <UnsavedChangesModal visible={pendingDestination !== null} saving={manuscript.busy} error={manuscript.saveError}
         onStay={() => setPendingDestination(null)}
         onDiscard={() => { if (pendingDestination) { manuscript.discard(); completeEditorNavigation(pendingDestination); } }}

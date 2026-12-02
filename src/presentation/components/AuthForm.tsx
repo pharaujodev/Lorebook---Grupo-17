@@ -1,5 +1,6 @@
 import React from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoider } from './KeyboardAvoider';
 import { theme } from '../../theme';
 
 type FormProps = {
@@ -12,7 +13,7 @@ type FormProps = {
 };
 
 export function AuthForm({ title, description, error, success, note = 'Conta local neste dispositivo. Sem sincronização com a nuvem.', children }: FormProps) {
-  return <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  return <KeyboardAvoider style={{ flex: 1 }}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.root}>
       <View style={styles.card}>
         <Text style={styles.brand}>LoreBook</Text>
@@ -24,7 +25,7 @@ export function AuthForm({ title, description, error, success, note = 'Conta loc
         {note ? <Text style={styles.localNote}>{note}</Text> : null}
       </View>
     </ScrollView>
-  </KeyboardAvoidingView>;
+  </KeyboardAvoider>;
 }
 
 export { AppButton as AuthButton, AppField as AuthField } from './FormControls';
