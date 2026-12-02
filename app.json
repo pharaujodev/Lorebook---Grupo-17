@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "LoreBook",
-    "slug": "atelie-mobile-prototype",
+    "slug": "lorebook",
     "version": "0.1.1",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -9,14 +9,28 @@
       "**/*"
     ],
     "android": {
-      "package": "com.atelie.prototype"
+      "package": "com.pharaujodev.lorebook"
     },
     "ios": {
-      "bundleIdentifier": "com.atelie.prototype"
+      "bundleIdentifier": "com.pharaujodev.lorebook"
     },
     "plugins": [
       "expo-sqlite",
-      "expo-secure-store"
-    ]
+      "expo-secure-store",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "d297c68b-51e6-4154-8881-0a4d7acaa51d"
+      }
+    },
+    "owner": "yurikisen"
   }
 }

@@ -1,76 +1,97 @@
 # LoreBook
 
-LoreBook é um protótipo acadêmico da PUC Goiás para escrever e organizar histórias. O autor reúne o manuscrito, as fichas de personagens, a Bíblia da obra e as anotações no mesmo espaço. O editor funciona em telas pequenas e no navegador. A assistente Lore ajuda a consultar a obra e sugerir alterações que o autor pode revisar antes de aplicar.
+LoreBook é um aplicativo para escrever e organizar histórias. O autor reúne o manuscrito, as fichas de personagens, a Bíblia da obra e as anotações no mesmo lugar, escreve offline e sincroniza com a conta online. A assistente Lore consulta a obra e sugere textos que o autor revisa antes de aplicar.
 
 **Equipe** · Pedro Henrique de Araujo Pereira e Henrique Borges da Silva
+**Projeto** · Análise e Desenvolvimento de Sistemas, PUC Goiás, Projeto Integrador 2026/2
 
-**Projeto** · Análise e Desenvolvimento de Sistemas, Projeto Integrador 2026/2
+O projeto tem duas partes: o **app** (Expo + React Native, nesta pasta) e a **API** (Spring Boot, em `backend/`). O **Supabase** fornece o login e o banco PostgreSQL da API.
 
-## Escolha o modo de execução
-
-| Modo | O que é necessário | O que você pode testar |
+| Modo | O que precisa | O que dá para testar |
 | --- | --- | --- |
-| Demonstração local | Node.js e Expo | Conta local de demonstração, biblioteca, editor, fichas, Bíblia e anotações no SQLite |
-| Conta LoreBook | Expo, API Spring Boot e um projeto Supabase | Cadastro e login, escrita offline com a mesma conta, sincronização, painel administrativo, carteira e loja de créditos |
-| Conta LoreBook com IA | Ambiente online e um provedor configurado pelo administrador | Chat da obra, busca em capítulos sincronizados e ações de IA no editor |
+| Só o app, sem configuração | Node.js | Conta local, biblioteca, editor, fichas, Bíblia e anotações, tudo salvo no aparelho |
+| Completo | App, API e Supabase | Conta online, sincronização, painel administrativo, créditos e loja |
+| Completo com IA | Completo + um provedor de IA | Chat da obra e ações de IA no editor |
 
-A loja usa **Pix simulado** e funciona mesmo com a Lore desativada. A escrita, o planejamento e a sincronização também independem de um provedor de IA.
+Para só conhecer o app, faça os passos 1 e 2 da Parte 1 e rode `npm run web:preview`. Sem a configuração online, o app abre no modo local.
 
-## Pré-requisitos
+---
 
-| Ferramenta | Versão ou equipamento |
+## Parte 1 · Configuração inicial (uma vez só)
+
+### 1. Instalar as ferramentas
+
+| Ferramenta | Versão |
 | --- | --- |
-| Git | Para clonar o código |
-| Node.js e npm | Node.js 22 LTS atualizado, a partir de 22.13 |
-| Navegador | Chrome ou Edge atual para testar Expo Web e SQLite com WebAssembly |
-| Java e Maven | JDK 21 e Maven 3.9+ para executar a API. Confira o Java usado com `mvn -version` |
-| Supabase | Projeto de desenvolvimento para autenticação e PostgreSQL no modo online |
-| Dispositivo móvel | Android físico ou emulador com cliente compatível com Expo SDK 57. Para o simulador iOS, use macOS e Xcode |
+| Git | Atual |
+| Node.js | 22 LTS (22.13 ou mais novo) |
+| JDK | 21 |
+| Maven | 3.9 ou mais novo |
+| Navegador | Chrome ou Edge atual |
 
-## 1. Baixar o código e instalar as dependências
+Confira no PowerShell com `node --version`, `java -version` e `mvn -version`.
 
-Execute no PowerShell a partir da pasta onde deseja criar a cópia do projeto. Se já extraiu o código, abra diretamente a pasta que contém `package.json` e `App.tsx`.
+### 2. Baixar o código e instalar as dependências do app
 
 ```powershell
 git clone https://github.com/pharaujodev/Prototipo-LoreBook.git
 cd Prototipo-LoreBook
-node --version
 npm ci
 ```
 
-O mesmo comando de instalação vale no Bash.
+As dependências da API são baixadas pelo Maven na primeira execução.
 
-### Testar só o modo local
+### 3. Configurar o Supabase
 
-Comece com o Expo sem uma configuração online preenchida. Rode na raiz do projeto:
+Crie um projeto em [supabase.com](https://supabase.com) (o plano gratuito basta) e faça os ajustes abaixo no painel:
+
+| Onde | O que fazer |
+| --- | --- |
+| **Authentication → Providers** | Deixe o login por **e-mail** habilitado, com cadastro permitido |
+| **Authentication → JWT Signing Keys** | Confirme que há uma chave ativa **ECC P-256 (ES256)** ou **RSA (RS256)**. Se não houver, crie uma |
+| **Authentication → URL Configuration** | Em **Site URL**, use `http://localhost:8081` |
+| **Database → Settings → SSL Configuration** | Baixe o certificado e salve em `C:\certs\supabase.crt` |
+
+Depois, anote estas informações. Elas vão para os arquivos dos passos 4 e 5:
+
+| Informação | Onde encontrar |
+| --- | --- |
+| Project URL (`https://….supabase.co`) | Botão **Connect** ou **Project Settings → API** |
+| Chave **Publishable** (`sb_publishable_…`) | **Project Settings → API Keys** |
+| Host, porta e usuário do **Session pooler** | Botão **Connect → Session pooler**. O usuário tem o formato `postgres.REFERENCIA` |
+| Senha do banco | A senha definida ao criar o projeto. Para trocar, use **Database → Settings** |
+
+### 4. Configurar a API: `backend/backend.env`
+
+Crie o arquivo a partir do exemplo e abra para editar:
 
 ```powershell
-npm run web:preview
+Copy-Item backend\backend.env.example backend\backend.env
+notepad backend\backend.env
 ```
 
-O comando exporta o app e serve a prévia em [http://localhost:8081](http://localhost:8081) com os cabeçalhos do SQLite Web. Abra a página e crie uma conta de demonstração. A primeira conta local recebe o perfil de administrador e as obras de exemplo. Esse perfil pertence ao banco local deste navegador ou aparelho.
+Preencha as quatro linhas, uma propriedade por linha e sem aspas:
 
-Para usar a conta online, prossiga para a configuração da API.
+```properties
+LOREBOOK_SUPABASE_URL=https://SEU-PROJETO.supabase.co
+LOREBOOK_DB_URL=jdbc:postgresql://HOST_DO_SESSION_POOLER:5432/postgres?sslmode=verify-full&sslrootcert=C%3A%5Ccerts%5Csupabase.crt
+LOREBOOK_DB_USER=postgres.REFERENCIA_DO_PROJETO
+LOREBOOK_DB_PASSWORD=SENHA_DO_BANCO
+```
 
-## 2. Preparar o Supabase e iniciar a API
+- Troque `HOST_DO_SESSION_POOLER`, a porta e o usuário pelos valores do painel.
+- O final da URL aponta para o certificado em `C:\certs\supabase.crt`, escrito de forma codificada. Se salvou o certificado em outro lugar, gere o valor com `[Uri]::EscapeDataString('C:\caminho\do\supabase.crt')` e substitua o que vem depois de `sslrootcert=`.
 
-1. Crie ou selecione um projeto Supabase de desenvolvimento. No painel, obtenha a **Project URL**, a chave **Publishable**, os dados de **Connect → Session pooler** e o certificado CA do banco.
-2. Configure o login por e-mail e confira se a assinatura dos tokens usa uma chave assimétrica ativa, **ECC (P-256/ES256)** ou **RSA (RS256)**.
-3. Abra um terminal separado. Siga [Configuração e execução da API](backend/README.md#configuração-e-execução) para criar o arquivo privado `backend.env`, configurar a conexão PostgreSQL e executar o Spring Boot. O arquivo fica fora do repositório e é carregado pelo Spring nas próximas sessões.
-4. Aguarde a inicialização do Spring e do Flyway. A API usa `http://localhost:8080` por padrão. O Flyway cria o schema `lorebook` e aplica as migrações até a V11 automaticamente.
+O arquivo `backend.env` está no `.gitignore` e nunca vai para o repositório. O Maven o carrega sozinho ao iniciar a API.
 
-## 3. Configurar e iniciar o Expo
+> Já usava a configuração antiga em `%LOCALAPPDATA%\LoreBook\backend.env`? Copie o arquivo uma vez: `Copy-Item "$env:LOCALAPPDATA\LoreBook\backend.env" backend\backend.env`.
 
-No terminal do app, aberto na raiz, crie a configuração do frontend a partir do exemplo:
+### 5. Configurar o app: `.env.local`
 
 ```powershell
 Copy-Item .env.example .env.local
 notepad .env.local
 ```
-
-Se `.env.local` já existir, abra o arquivo existente. No Bash, use `cp .env.example .env.local` para a primeira configuração.
-
-Preencha as três variáveis com os dados do mesmo projeto Supabase usado no Spring:
 
 ```dotenv
 EXPO_PUBLIC_SUPABASE_URL=https://SEU-PROJETO.supabase.co
@@ -78,104 +99,226 @@ EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_SUA_CHAVE
 EXPO_PUBLIC_LOREBOOK_API_URL=http://localhost:8080
 ```
 
-As variáveis `EXPO_PUBLIC_*` entram no código distribuído ao cliente. Guarde a senha do PostgreSQL, as chaves de provedor e as chaves administrativas apenas no servidor. Consulte a [documentação do Expo sobre variáveis de ambiente](https://docs.expo.dev/guides/environment-variables/).
+Use o mesmo projeto do passo 4. Essas variáveis vão dentro do app e por isso só podem conter dados públicos: a senha do banco e as chaves de IA ficam apenas no `backend.env`.
 
-Com a API ainda rodando, inicie a prévia Web:
+### 6. Primeira execução e conta de administrador
+
+1. Inicie a API e o app como na **Parte 2**. Na primeira vez, a API cria as tabelas no Supabase sozinha.
+2. No app, toque em **Criar conta**, confirme o e-mail se o Supabase pedir e entre. A conta começa com o perfil `USER` e 20 créditos de boas-vindas.
+3. Para torná-la administradora, copie o UID dela em **Supabase → Authentication → Users** e rode no **SQL Editor**:
+
+   ```sql
+   UPDATE lorebook.accounts
+   SET role = 'ADMIN'
+   WHERE user_id = 'UID_DA_CONTA'::uuid
+   RETURNING email, role;
+   ```
+
+4. Saia e entre de novo no app. O **Painel administrativo** aparece em **Conta**.
+
+### 7. Ativar a IA (opcional)
+
+O app funciona sem IA: escrita, sincronização e loja não dependem dela. Para ativar, escolha **uma** das opções:
+
+- **Gemini pela configuração do servidor** · Acrescente ao `backend\backend.env` a linha `GEMINI_API_KEY=SUA_CHAVE` e reinicie a API.
+- **Outro provedor pelo painel** (compatível com a API da OpenAI) · Gere uma vez a chave que protege as credenciais no banco e reinicie a API:
+
+  ```powershell
+  $bytes = New-Object byte[] 32
+  [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+  Add-Content backend\backend.env ("`r`nLOREBOOK_AI_CONFIG_KEY=" + [Convert]::ToBase64String($bytes))
+  ```
+
+  Depois, em **Conta → Painel administrativo → Configuração da Lore → Conexão personalizada**, informe a URL base, a chave e o modelo. Mantenha sempre a mesma `LOREBOOK_AI_CONFIG_KEY`: sem ela, as credenciais já salvas deixam de ser lidas.
+
+Nas duas opções, termine em **Configuração da Lore**: confira o modelo e a cota de uso e ative o chat.
+
+---
+
+## Parte 2 · Uso diário
+
+Abra dois terminais na pasta do projeto.
+
+**Terminal 1 · API**
+
+```powershell
+cd backend
+mvn spring-boot:run
+```
+
+Aguarde a linha `Started LoreBookApplication` e deixe o terminal aberto. A API responde em `http://localhost:8080`.
+
+**Terminal 2 · App**
 
 ```powershell
 npm run web:preview
 ```
 
-Abra [http://localhost:8081](http://localhost:8081). Use esse endereço como origem da Web. Depois de mudar a configuração do app ou editar seu código, encerre a prévia com `Ctrl+C` e rode o comando novamente para exportar as mudanças.
+Abra [http://localhost:8081](http://localhost:8081). Depois de alterar o código ou o `.env.local`, encerre com `Ctrl+C` e rode o comando de novo.
 
-### Executar no celular ou no emulador
+### No celular, pelo Expo
 
-| Alvo | URL da API no `.env.local` |
+Rode `npm start` no lugar de `npm run web:preview` e abra o projeto num cliente Expo compatível com o SDK 57. O celular não enxerga o `localhost` do computador, então ajuste a `EXPO_PUBLIC_LOREBOOK_API_URL` no `.env.local`:
+
+| Onde o app roda | URL da API |
 | --- | --- |
-| Web no computador que roda a API | `http://localhost:8080` |
-| Celular na mesma rede do computador | `http://IP_DO_COMPUTADOR:8080` |
-| Android Studio Emulator | `http://10.0.2.2:8080` |
-| Simulador iOS no Mac que roda a API | `http://localhost:8080` |
+| Navegador no computador da API | `http://localhost:8080` |
+| Celular na mesma rede Wi-Fi | `http://IP_DO_COMPUTADOR:8080` (veja o IPv4 com `ipconfig`) |
+| Emulador do Android Studio | `http://10.0.2.2:8080` |
 
-No Windows, use `ipconfig` para achar o IPv4 do computador na rede local. Para um aparelho físico, mantenha celular e computador na mesma rede e deixe a porta da API acessível nessa rede. Após atualizar a URL, reinicie o Expo. Execute `npm start` para abrir o projeto com um cliente Expo compatível, ou `npm run android` para usar um emulador Android em execução. Em macOS, `npm run ios` abre o simulador iOS.
+Para o celular alcançar a API, libere a porta no firewall do Windows (veja a Parte 3, "Antes de usar o APK").
 
-## 4. Primeiro acesso e testes manuais
+---
 
-1. **Conta online** · No app, escolha **Criar conta**. Confirme o e-mail quando o Supabase solicitar e entre pela primeira vez com internet. Ao primeiro acesso à API, o Spring registra o perfil `USER` e concede 20 créditos de boas-vindas.
-2. **Obra e planejamento** · Crie uma obra e um capítulo. No editor, experimente **B**, **I**, **¶** e **Prévia**, depois toque em **Salvar capítulo**. Crie também uma ficha, uma anotação e um item da Bíblia.
-3. **Sincronização** · Mantenha o app aberto, desconecte a rede, altere o capítulo e salve. Reconecte e aguarde a sincronização. Abra a mesma conta em outro aparelho ou perfil de navegador e confira o conteúdo. Uma edição concorrente pode gerar cópia de conflito para preservar os dois textos.
-4. **Créditos** · Vá a **Conta → Carteira de créditos → Loja de créditos**. Escolha um pacote e teste uma recusa e uma aprovação no checkout. Confira o valor atualizado e o lançamento no extrato após aprovar. O QR é ilustrativo.
-5. **Admin e Lore** · Atribua o primeiro perfil administrativo e configure o provedor seguindo as seções abaixo. Em uma obra sincronizada, abra **Chat da obra** ou **Ações de IA** no editor e confira o envio, a prévia e o extrato.
+## Parte 3 · Gerar o APK para Android
 
-Cada aparelho precisa de internet no primeiro login. Depois, a sessão e o acervo local permitem continuar escrevendo offline. O editor exige salvar para colocar a mudança na fila. Na Web, mantenha a aba aberta durante o teste offline.
+O APK é gerado pelo EAS Build, o serviço de build da Expo, com o perfil `preview` do `eas.json`. Na demonstração, a API roda no notebook e o celular a acessa pela rede Wi-Fi.
 
-### Configurar o primeiro administrador online
+### Preparar (uma vez)
 
-1. Entre no LoreBook com a conta que vai administrar o projeto, para criar seu perfil no banco.
-2. Em **Supabase → Authentication → Users**, copie o UID dessa conta. No SQL Editor do projeto de desenvolvimento, substitua o UID no comando:
+1. Crie uma conta gratuita em [expo.dev](https://expo.dev) e vincule o projeto:
 
-```sql
-UPDATE lorebook.accounts
-SET role = 'ADMIN'
-WHERE user_id = 'UID_DA_CONTA_ADMIN'::uuid
-RETURNING email, role, status;
+   ```powershell
+   npm install -g eas-cli
+   eas login
+   eas init
+   ```
+
+   O `eas init` grava o identificador do projeto no `app.json`. Faça commit dessa alteração.
+
+2. Cadastre as variáveis do app no EAS. O build roda na nuvem e não recebe o `.env.local`. Use o IPv4 do notebook na URL da API:
+
+   ```powershell
+   eas env:create --environment preview --visibility plaintext --name EXPO_PUBLIC_SUPABASE_URL --value https://SEU-PROJETO.supabase.co
+   eas env:create --environment preview --visibility plaintext --name EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY --value sb_publishable_SUA_CHAVE
+   eas env:create --environment preview --visibility plaintext --name EXPO_PUBLIC_LOREBOOK_API_URL --value http://IP_DO_NOTEBOOK:8080
+   ```
+
+   Também é possível cadastrar no site, em **Project → Environment variables**.
+
+### Gerar e instalar
+
+```powershell
+eas build --platform android --profile preview
 ```
 
-3. Confira o retorno, saia e entre de novo. Abra **Conta → Painel administrativo** para consultar contas, ativar ou desativar perfis `USER`, conceder créditos, gerenciar pacotes e configurar a Lore.
+O EAS mostra um link e um QR code para baixar o APK. Abra no celular, permita a instalação de apps de fontes desconhecidas e instale. Para uma versão nova, rode o mesmo comando: o APK instala por cima do anterior, desde que gerado pela mesma conta Expo.
 
-### Configurar a Lore
+O endereço da API fica gravado no APK. Se o IP do notebook mudar, atualize a variável e gere outro APK. Reservar o IP do notebook no roteador evita isso.
 
-Siga [Configuração da Lore no backend](backend/README.md#configurar-a-lore) para preparar a proteção das credenciais. Em **Conta → Painel administrativo → Configuração da Lore**, escolha a conexão, o modelo e a cota de solicitações. Depois salve e ative o chat.
+### Antes de usar o APK
 
-- **Chat da obra** · O autor pode anexar trechos, fichas e entradas da Bíblia. Com **Buscar na obra** ativo, a API seleciona até três passagens relevantes dos capítulos sincronizados. O chat pode indicar os capítulos consultados. Cada resposta válida custa 1 crédito.
-- **Ações no editor** · **Continuar daqui** custa 2 créditos. **Reescrever trecho**, **Melhorar diálogo** e **Intensificar emoção** custam 1. O autor decide se aplica o texto da prévia. Falhas de geração devolvem os créditos reservados.
-- **Loja** · Os pacotes simulados dão 50 créditos por R$ 4,90, 150 por R$ 12,90 ou 400 por R$ 29,90. Para testar o aviso de saldo e o retorno à mensagem ou seleção, siga o [guia de créditos](GUIA_CREDITOS.md#teste-manual).
+1. Inicie a API no notebook (Parte 2) e conecte celular e notebook ao mesmo Wi-Fi, marcado como rede **Privada** no Windows.
+2. Libere a porta 8080, num PowerShell aberto **como administrador**:
 
-### Importar obras da antiga conta local
+   ```powershell
+   New-NetFirewallRule -DisplayName "LoreBook API 8080" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Private
+   ```
 
-Em **Conta → Importar obras antigas**, entre na conta local anterior e selecione as obras a copiar. O acervo original continua no aparelho. O LoreBook preserva como cópia de conflito uma edição local pendente quando já existe uma versão correspondente na conta online.
+3. No navegador do celular, abra `http://IP_DO_NOTEBOOK:8080`. Qualquer resposta, mesmo uma página de erro, confirma que a rede está liberada.
 
-## Arquitetura e privacidade
+O `app.json` permite conexões HTTP sem TLS (`usesCleartextTraffic`) para o APK alcançar a API local. Com a API hospedada em HTTPS, essa opção pode ser removida do plugin `expo-build-properties`.
 
-| Parte | Responsabilidade |
+---
+
+## Roteiro de teste manual
+
+1. **Conta** · Crie uma conta e confira, em **Conta → Carteira de créditos**, o lançamento **Boas-vindas** de 20 créditos. Saia, entre de novo e confira que ele aparece uma vez só.
+2. **Obra e planejamento** · Crie uma obra e um capítulo. No editor, use **B**, **I**, **¶** e **Prévia** e toque em **Salvar capítulo**. Crie uma ficha de personagem, uma anotação e um item da Bíblia.
+3. **Offline e sincronização** · Com o app aberto, desligue a internet, edite e salve o capítulo. Religue e aguarde a sincronização. Entre com a mesma conta em outro aparelho ou navegador e confira o conteúdo.
+4. **IA no editor** · Numa obra sincronizada, selecione um trecho, toque em **✦ IA → Reescrever trecho**, revise a prévia e aplique. Teste também **Continuar daqui** com o cursor no fim do texto.
+5. **Chat da obra** · Com **Buscar na obra** ligado, pergunte algo que está escrito num capítulo. A resposta indica o capítulo consultado.
+6. **Loja** · Na tela inicial, toque em **Comprar créditos**, escolha um pacote e pague com **Simular pagamento recusado** ligado: o saldo não muda. Tente de novo com a opção desligada e confira o novo saldo e o lançamento no extrato.
+7. **Saldo insuficiente** · Com saldo menor que o custo, tente uma ação de IA. O aviso mostra o custo, o saldo e o pacote sugerido. Compre, toque em **Voltar a escrever** e confira que a mensagem do chat ou a seleção do editor foram mantidas.
+8. **Administrador** · Com a conta ADMIN, abra o **Painel administrativo**: consulte contas, conceda créditos e desative e reative um pacote da loja.
+
+Custos: mensagem no chat, **Reescrever**, **Melhorar diálogo** e **Intensificar emoção** custam 1 crédito; **Continuar daqui** custa 2. Se a IA falhar, o crédito volta. Pacotes simulados: 50 créditos por R$ 4,90, 150 por R$ 12,90 e 400 por R$ 29,90.
+
+---
+
+## Problemas comuns
+
+| Sintoma | O que conferir |
 | --- | --- |
-| `src/presentation/` | Telas, componentes e navegação |
-| `src/application/` | Hooks, sessões, fila de sincronização e casos de uso do app |
-| `src/domain/` | Tipos, validações, permissões e regras puras |
-| `src/data/repositories/` e `src/infrastructure/` | SQLite, SecureStore e clientes HTTP |
-| `backend/` | API Spring Boot com features em `domain`, `application`, `infrastructure` e `web` |
-| `docs/` | Documentação acadêmica, modelagem e apresentação |
+| `Could not resolve placeholder 'LOREBOOK_DB_URL'` ao iniciar a API | O arquivo `backend\backend.env` não foi encontrado. Confira o nome e rode `mvn spring-boot:run` de dentro da pasta `backend` |
+| `Could not open SSL root certificate file` | O caminho do certificado em `sslrootcert`, incluindo nome e extensão |
+| `password authentication failed` | O usuário completo do Session pooler (`postgres.REFERENCIA`) e a senha do banco |
+| O app abre no modo local quando você esperava o login online | As três variáveis do `.env.local`. Reinicie o app depois de alterar |
+| Login funciona, mas a API responde 401 | App e API apontam para o mesmo projeto Supabase? A chave de assinatura dos tokens é ES256 ou RS256? Entre de novo depois de trocar a chave |
+| O app informa que a API está indisponível | A API está rodando? No celular, a URL usa o IP do computador e a porta está liberada no firewall? |
+| Erro de `SharedArrayBuffer` ou a biblioteca não abre no navegador | Abra o app por `npm run web:preview`, em `http://localhost:8081` |
+| Erro de CORS no navegador | Se o app web roda em outro endereço, acrescente `LOREBOOK_WEB_ORIGIN=endereço` ao `backend.env` e reinicie a API |
+| A sincronização fica pendente | Salve o capítulo e deixe o app aberto com internet. **Conta → Sincronizar agora** antecipa a tentativa |
+| Chat ou ações de IA indisponíveis | A IA está ativa no painel? A obra já foi sincronizada? |
 
-O **SQLite** mantém os dados neste dispositivo. O **Supabase Auth** autentica o usuário e emite o JWT. O **Spring Boot** valida o token, aplica as regras de acesso e sincroniza pelo PostgreSQL do Supabase. Cada autor acessa suas próprias obras. O administrador consulta dados de conta e metadados das obras, sem acesso aos manuscritos ou aos capítulos individuais de terceiros.
+No navegador, os dados locais ficam ligados ao endereço: trocar de porta ou limpar os dados do site muda o acervo local.
 
-O envio à Lore ocorre quando o autor aciona o chat ou uma ação de IA. A conexão escolhida pelo administrador recebe a mensagem e o contexto pertinente à operação, como anexos selecionados, passagens recuperadas ou texto próximo da seleção. O histórico do chat pertence à obra da conta autenticada.
+---
 
-## Verificações de desenvolvimento
+## Para desenvolvedores
 
-Na raiz do app:
+### Testes
 
 ```powershell
 npm run typecheck
 npm test
-```
-
-Na pasta `backend`:
-
-```powershell
+cd backend
 mvn test
 ```
 
-Os testes de integração do backend usam um [PostgreSQL separado para testes](backend/README.md#testes-e-empacotamento). Para gerar a versão Web, rode `npx expo export --platform web` na raiz. O comando `npm run web:preview` já aplica os cabeçalhos localmente. Em outra hospedagem, o servidor que hospedar `dist` deve enviar `Cross-Origin-Opener-Policy: same-origin` e `Cross-Origin-Embedder-Policy: credentialless` para o SQLite Web.
+O `mvn test` roda os testes unitários. Os testes de API exigem um PostgreSQL **exclusivo para testes** (UTF-8) e são pulados se ele não estiver configurado:
 
-## Problemas comuns
+```powershell
+$env:LOREBOOK_TEST_DB_URL = 'jdbc:postgresql://localhost:5432/lorebook_test'
+$env:LOREBOOK_TEST_DB_USER = 'USUARIO_DE_TESTE'
+$env:LOREBOOK_TEST_DB_PASSWORD = 'SENHA_DE_TESTE'
+mvn test
+```
 
-| Sintoma | Confira |
+### Arquitetura
+
+| Parte | Responsabilidade |
 | --- | --- |
-| Abre no modo local quando você esperava login online | As três variáveis no `.env.local` da raiz. Reinicie o Expo após a alteração. |
-| O app informa que a API está indisponível | O log de inicialização do Spring, o endereço do backend e, na Web, a origem configurada em `LOREBOOK_WEB_ORIGIN`. |
-| A biblioteca Web não abre ou o navegador acusa erro de `SharedArrayBuffer` | Abra a aplicação por `npm run web:preview` em `http://localhost:8081` para receber os cabeçalhos do SQLite Web. |
-| A sincronização continua pendente | Salve o capítulo, deixe o app aberto e aguarde a rede voltar. **Conta → Sincronizar agora** permite antecipar a tentativa. |
-| A loja ou o chat aparece indisponível | Confirme o login online e a inicialização com a migração V11. Para usar a Lore, confira também o provedor ativo e se a obra está sincronizada. |
-| O Spring informa `Could not open SSL root certificate file` | Em `sslrootcert`, aponte para o arquivo CA baixado, como `C:\certs\supabase.crt`. Veja o [passo do certificado](backend/README.md#1-obter-os-dados-no-supabase). |
+| `src/presentation/` | Telas, componentes e navegação |
+| `src/application/` | Hooks, sessões, fila de sincronização e casos de uso |
+| `src/domain/` | Tipos, validações, permissões e regras puras |
+| `src/data/` e `src/infrastructure/` | SQLite, SecureStore e clientes HTTP |
+| `backend/` | API Spring Boot, organizada por feature em `domain`, `application`, `infrastructure` e `web` |
+| `backend/src/main/resources/db/migration/` | Migrações do banco (Flyway), aplicadas ao iniciar a API |
+| `docs/` | Documentação acadêmica, modelagem e apresentação |
 
-O SQLite Web guarda os dados por origem. Trocar host/porta ou limpar os dados do navegador muda o acervo acessível naquele navegador. Use uma conta de teste e conteúdo fictício ao validar integrações com serviços externos.
+O **SQLite** guarda os dados no aparelho. O **Supabase Auth** autentica e emite o token. A **API** valida o token, aplica as regras de acesso e sincroniza com o PostgreSQL do Supabase. Cada autor acessa apenas as próprias obras; o administrador vê dados de conta e metadados, mas não o texto dos manuscritos. O conteúdo vai à IA apenas quando o autor aciona o chat ou uma ação, e só o trecho necessário.
+
+### Rotas da API
+
+Todas exigem `Authorization: Bearer <token do Supabase>`. Sem token, a resposta é 401; recurso de outro autor, 404.
+
+| Rota | Operação |
+| --- | --- |
+| `GET /api/me` | Perfil da conta |
+| `/api/projects`, `/api/projects/{id}` | Obras |
+| `/api/projects/{id}/chapters`, `/api/projects/{id}/chapters/{chapterId}` | Capítulos |
+| `GET/PUT /api/sync/v2/projects/{id}` | Sincronização de obra, capítulos e planejamento |
+| `GET/POST/DELETE /api/projects/{id}/ai/chat`, `POST …/ai/chat/stream` | Chat da obra |
+| `POST /api/projects/{id}/ai/actions` | Ações de IA no editor |
+| `GET /api/credits`, `GET /api/credits/packages` | Saldo, extrato e pacotes |
+| `POST /api/credits/orders`, `GET /api/credits/orders/{id}` | Pedidos de compra |
+| `/api/admin/users`, `/api/admin/diagnostics` | Contas e diagnóstico |
+| `GET/PUT /api/admin/ai`, `POST /api/admin/ai/models` | Configuração da IA |
+| `GET/POST /api/admin/users/{id}/credits` | Extrato e concessão de créditos |
+| `GET /api/admin/credits/packages`, `PUT /api/admin/credits/packages/{code}` | Pacotes da loja |
+
+### Opções avançadas do `backend.env`
+
+| Variável | Uso |
+| --- | --- |
+| `LOREBOOK_GEMINI_MODEL` | Modelo inicial do Gemini |
+| `LOREBOOK_AI_REQUEST_LIMIT` | Cota global de chamadas de IA em 24 horas (padrão: 100) |
+| `LOREBOOK_AI_ALLOWED_HOSTS` | Domínios extras aceitos para a conexão personalizada, separados por vírgula |
+| `LOREBOOK_AI_ALLOW_LOCAL_OLLAMA=true` | Permite usar um Ollama na própria máquina da API (`http://127.0.0.1:11434/v1`) |
+| `LOREBOOK_WEB_ORIGIN` | Endereço do app web aceito pela API (padrão: `http://localhost:8081`) |
+| `LOREBOOK_PAYMENTS_MODE` | `simulated` (padrão). O simulador confirma o pedido em cerca de 3 segundos; pedidos pendentes expiram em 15 minutos; limite de 5 compras pagas por dia |
+
+Em macOS ou Linux, os comandos são os mesmos, trocando `Copy-Item` por `cp` e `notepad` por um editor. No `sslrootcert`, use o caminho absoluto do certificado codificado para URL.
+
+Também dá para iniciar a API com outro arquivo de configuração, definindo antes a variável `SPRING_CONFIG_IMPORT` (por exemplo, `file:C:/caminho/backend.env[.properties]`). Quando ela existe, o Maven a usa no lugar de `backend/backend.env`.

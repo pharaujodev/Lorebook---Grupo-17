@@ -18,6 +18,8 @@
 
     <properties>
         <java.version>21</java.version>
+        <!-- Configuração local lida por mvn spring-boot:run: backend/backend.env, fora do Git. -->
+        <lorebook.config.import>optional:file:./backend.env[.properties]</lorebook.config.import>
     </properties>
 
     <dependencies>
@@ -63,7 +65,27 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <environmentVariables>
+                        <SPRING_CONFIG_IMPORT>${lorebook.config.import}</SPRING_CONFIG_IMPORT>
+                    </environmentVariables>
+                </configuration>
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- Mantém o modo anterior: se SPRING_CONFIG_IMPORT já estiver definido no terminal, ele é respeitado. -->
+        <profile>
+            <id>config-externa</id>
+            <activation>
+                <property>
+                    <name>env.SPRING_CONFIG_IMPORT</name>
+                </property>
+            </activation>
+            <properties>
+                <lorebook.config.import>${env.SPRING_CONFIG_IMPORT}</lorebook.config.import>
+            </properties>
+        </profile>
+    </profiles>
 </project>
